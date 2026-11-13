@@ -1,8 +1,13 @@
-# [Project name]
+# Money Tracker
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A small Express app for tracking deposits, expenses, and running balances in Indian rupees.
 
 ## Run & Operate
+
+- Money tracker: `pnpm --filter @workspace/money-tracker start` (managed workflow provides `PORT`; standalone default is 5000).
+- Core files: `artifacts/money-tracker/server.js`, `seed.js`, and `public/index.html`.
+- Run `cd artifacts/money-tracker && node seed.js` only to deliberately replace the ledger with the editable starting list.
+- Tracker documentation: `artifacts/money-tracker/README.md`. It does not use the shared database or React.
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages

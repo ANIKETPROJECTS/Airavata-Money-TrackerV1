@@ -11,6 +11,45 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /entries:
+    get:
+      operationId: listEntries
+      responses:
+        "200":
+          description: All entries in insertion order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+    post:
+      operationId: addEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryInput"
+      responses:
+        "201":
+          description: Saved entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+  /entries/{id}:
+    delete:
+      operationId: deleteEntry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
   /healthz:
     get:
       operationId: healthCheck
@@ -26,6 +65,30 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    EntryInput:
+      type: object
+      required: [type, date, amount, note]
+      properties:
+        type:
+          type: string
+          enum: [deposit, expense]
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        note:
+          type: string
+          maxLength: 500
+    Entry:
+      allOf:
+        - $ref: "#/components/schemas/EntryInput"
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
     HealthStatus:
       type: object
       properties:

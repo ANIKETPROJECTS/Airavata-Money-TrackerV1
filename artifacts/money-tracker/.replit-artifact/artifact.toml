@@ -1,0 +1,23 @@
+kind = "web"
+previewPath = "/"
+title = "Money Tracker"
+description = "A simple Indian rupee money tracker with deposits, expenses, and running balances, using Express and a single JSON file."
+version = "1.0.0"
+id = "artifacts/money-tracker"
+router = "path"
+
+[[services]]
+name = "web"
+paths = ["/", "/api/entries"]
+localPort = 23703
+
+[services.development]
+run = "pnpm --filter @workspace/money-tracker run dev"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/money-tracker", "run", "build"]
+run = ["node", "artifacts/money-tracker/server.js"]
+
+[services.env]
+PORT = "23703"
+BASE_PATH = "/"

@@ -1,0 +1,1 @@
+- [Money tracker scope](money-tracker-scope.md) — Keep this tracker file-backed, plain JavaScript, and deliberately small.

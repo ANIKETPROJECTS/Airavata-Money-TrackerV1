@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money Tracker</title>
+<meta name="description" content="A simple shared money tracker for deposits, expenses and remaining balances in Indian rupees.">
+<meta property="og:title" content="Money Tracker">
+<meta property="og:description" content="Keep track of deposited money, expenses and your remaining balance.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2321312b'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='45' fill='white'%3E₹%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#f4f1ea;--panel:#fbf9f4;--ink:#22302b;--muted:#6b766f;--line:#e2ddd0;--green:#1f7a4d;--green-bg:#e3f1e8;--red:#b23a3a;--red-bg:#f6e3e1;--blue:#2556a6;--blue-bg:#e2eaf7;--side:#22302b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh}
+.app{display:flex;min-height:100dvh}
+nav{width:220px;background:var(--side);color:#e9e4d6;padding:24px 14px;flex-shrink:0;position:sticky;top:0;height:100dvh}
+.brand{font-weight:700;font-size:18px;padding:0 10px 22px;letter-spacing:-.01em}
+.brand small{display:block;font-weight:400;font-size:12px;color:#a9b3ab}
+nav button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left;transition:background .15s}
+nav button:hover{background:rgba(255,255,255,.07)}
+nav button[aria-current=page]{background:#f4f1ea;color:var(--side);font-weight:600}
+nav svg{width:18px;height:18px;flex-shrink:0}
+main{flex:1;padding:32px clamp(16px,4vw,48px);max-width:980px;min-width:0}
+h1{font-size:24px;margin:0 0 20px;letter-spacing:-.02em}
+h2{font-size:16px;margin:28px 0 10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.hero{padding:28px}
+.label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.big{font-size:clamp(34px,7vw,52px);font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.stat{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.g{color:var(--green)}.r{color:var(--red)}.b{color:var(--blue)}
+form{display:grid;grid-template-columns:160px 160px 1fr auto;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px;min-width:0}
+input{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;width:100%}
+.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;color:#fbf9f4;transition:opacity .15s,transform .1s}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.55;cursor:wait}
+.btn.g{background:var(--green)}.btn.r{background:var(--red)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.msg{grid-column:1/-1;font-size:13px;min-height:20px;margin:0}
+.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+td.note{word-break:break-word;min-width:120px;max-width:320px}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600}
+.pill.g{background:var(--green-bg)}.pill.r{background:var(--red-bg)}
+.del{background:none;border:1px solid var(--line);color:var(--red);border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px}
+.del:disabled{opacity:.5}
+.state{padding:28px;text-align:center;color:var(--muted)}
+.banner{background:var(--red-bg);color:var(--red);padding:10px 14px;border-radius:8px;margin-bottom:16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.banner button{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:3px 10px;cursor:pointer}
+.skel{height:14px;border-radius:6px;background:var(--line);margin:10px 0;animation:p 1.2s infinite ease-in-out}
+@keyframes p{50%{opacity:.45}}
+.view{animation:f .2s ease}
+@keyframes f{from{opacity:0;transform:translateY(4px)}}
+[hidden]{display:none!important}
+@media(max-width:1100px){
+form{grid-template-columns:repeat(2,minmax(0,1fr))}
+form .notef,form .btn{grid-column:1/-1}
+}
+@media(max-width:767px){
+.app{flex-direction:column}
+nav{width:auto;height:auto;position:sticky;top:0;z-index:2;padding:10px;display:flex;gap:4px;overflow-x:auto}
+.brand{display:none}
+nav button{flex:1;justify-content:center;flex-direction:column;gap:2px;font-size:12px;padding:8px 4px}
+main{padding:20px 14px}
+form{grid-template-columns:repeat(2,minmax(0,1fr))}
+form .notef,form .btn{grid-column:1/-1}
+.grid2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Sections">
+  <div class="brand">Money Tracker<small>Shared money, in rupees</small></div>
+  <button data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
+  <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
+  <button data-view="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>Expense</button>
+</nav>
+<main>
+  <div id="banner" class="banner" role="alert" hidden><span id="bannerText"></span><button id="retry" type="button">Retry</button></div>
+
+  <section id="v-dashboard" class="view" hidden>
+    <h1>Dashboard</h1>
+    <div class="card hero"><div class="label">Amount with us</div><div class="big b" id="d-bal">—</div></div>
+    <div class="grid2">
+      <div class="card"><div class="label">Total deposited</div><div class="stat g" id="d-dep">—</div></div>
+      <div class="card"><div class="label">Total expense</div><div class="stat r" id="d-exp">—</div></div>
+    </div>
+    <h2>Latest activity</h2>
+    <div class="card" id="d-list"></div>
+  </section>
+
+  <section id="v-deposit" class="view" hidden></section>
+  <section id="v-expense" class="view" hidden></section>
+
+</main>
+</div>
+<template id="tpl-type">
+  <h1></h1>
+  <div class="card">
+    <form novalidate>
+      <label>Date<input type="date" name="date" required></label>
+      <label>Amount (INR)<input type="text" inputmode="decimal" name="amount" placeholder="0.00" autocomplete="off"></label>
+      <label class="notef">Note<input type="text" name="note" maxlength="500" placeholder="Optional" autocomplete="off"></label>
+      <button class="btn" type="submit">Add</button>
+      <p class="msg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="label">Total</div><div class="stat total">—</div></div>
+  <h2>History</h2>
+  <div class="card list"></div>
+</template>
+<script>
+(function(){
+"use strict";
+var entries=[],loaded=false,loading=false,loadError=null;
+var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
+function money(n){return fmt.format(n)}
+function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
+function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+function $(id){return document.getElementById(id)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function cents(n){return Math.round(Number(n)*100)}
+function totals(){var d=0,x=0;entries.forEach(function(e){if(e.type==="deposit")d+=cents(e.amount);else if(e.type==="expense")x+=cents(e.amount)});return{dep:d/100,exp:x/100,bal:(d-x)/100}}
+
+// Build typed views
+["deposit","expense"].forEach(function(t){
+  var s=$("v-"+t);s.appendChild($("tpl-type").content.cloneNode(true));
+  s.querySelector("h1").textContent=t==="deposit"?"Deposited":"Expense";
+  var b=s.querySelector(".btn");b.classList.add(t==="deposit"?"g":"r");b.textContent=t==="deposit"?"Add deposit":"Add expense";
+  s.querySelector(".total").classList.add(t==="deposit"?"g":"r");
+  var f=s.querySelector("form");f.date.value=today();
+  f.addEventListener("submit",function(ev){ev.preventDefault();submit(t,f)});
+});
+
+function setMsg(f,text,ok){var m=f.querySelector(".msg");m.textContent=text;m.className="msg "+(ok?"ok":"err")}
+function submit(type,f){
+  var date=f.date.value.trim(),amt=f.amount.value.trim().replace(/,/g,""),note=f.note.value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return setMsg(f,"Please choose a date.");
+  if(!/^\d+(\.\d{1,2})?$/.test(amt)||!(Number(amt)>0))return setMsg(f,"Enter a positive amount with at most 2 decimal places.");
+  if(note.length>500)return setMsg(f,"Note must be 500 characters or fewer.");
+  var btn=f.querySelector(".btn"),orig=btn.textContent;btn.disabled=true;btn.textContent="Saving…";setMsg(f,"",true);
+  fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:Number(amt),note:note})})
+  .then(function(r){if(r.status!==201&&!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||j.message||"Could not save ("+r.status+")")})})
+  .then(function(){f.amount.value="";f.note.value="";setMsg(f,(type==="deposit"?"Deposit":"Expense")+" of "+money(Number(amt))+" saved.",true);return load()})
+  .catch(function(e){setMsg(f,e.message||"Could not save. Check your connection.")})
+  .finally(function(){btn.disabled=false;btn.textContent=orig});
+}
+function del(id,btn){
+  if(!confirm("Delete this entry? This cannot be undone."))return;
+  btn.disabled=true;btn.textContent="Deleting…";
+  fetch("/api/entries/"+encodeURIComponent(id),{method:"DELETE",credentials:"include"})
+  .then(function(r){if(r.status!==204&&!r.ok)throw new Error("Could not delete ("+r.status+")");return load()})
+  .catch(function(e){btn.disabled=false;btn.textContent="Delete";alert(e.message||"Could not delete.")});
+}
+function load(){
+  if(loading)return Promise.resolve();loading=true;if(!loaded)render();
+  return fetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}})
+  .then(function(r){if(!r.ok)throw new Error("Could not load entries ("+r.status+")");return r.json()})
+  .then(function(d){if(!Array.isArray(d))throw new Error("Unexpected response");entries=d;loaded=true;loadError=null})
+  .catch(function(e){loadError=e.message||"Could not load entries."})
+  .finally(function(){loading=false;render()});
+}
+function skeleton(box){box.textContent="";for(var i=0;i<4;i++)box.appendChild(el("div","skel"))}
+function empty(box,text){box.textContent="";box.appendChild(el("div","state",text))}
+function table(box,rows,cols){
+  box.textContent="";var w=el("div","tablewrap"),t=el("table"),h=el("thead"),tr=el("tr");
+  cols.forEach(function(c){tr.appendChild(el("th",c.num?"num":"",c.h))});h.appendChild(tr);t.appendChild(h);
+  var b=el("tbody");rows.forEach(function(r){var row=el("tr");cols.forEach(function(c){var td=el("td",c.cls||(c.num?"num":""));c.cell(td,r);row.appendChild(td)});b.appendChild(row)});
+  t.appendChild(b);w.appendChild(t);box.appendChild(w);
+}
+function typePill(td,e){var d=e.type==="deposit";td.appendChild(el("span","pill "+(d?"g":"r"),d?"Deposit":"Expense"))}
+function amtCell(td,e){var d=e.type==="deposit";td.className="num "+(d?"g":"r");td.textContent=(d?"+ ":"− ")+money(Number(e.amount))}
+function ordered(){var arr=entries.map(function(e,i){return{e:e,i:i}});arr.sort(function(a,b){return a.e.date<b.e.date?-1:a.e.date>b.e.date?1:a.i-b.i});return arr}
+function render(){
+  $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
+  var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list")];
+  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});return}
+  $("d-bal").textContent=money(T.bal);
+  $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
+  $("v-deposit").querySelector(".total").textContent=money(T.dep);
+  $("v-expense").querySelector(".total").textContent=money(T.exp);
+  var newest=ordered().slice().reverse();
+  var dateCell=function(td,o){td.textContent=fmtDate((o.e||o).date);td.style.whiteSpace="nowrap"};
+  var noteCell=function(td,o){td.textContent=(o.e||o).note||"—"};
+  if(!entries.length)empty(boxes[0],"No activity yet. Add a deposit to get started.");
+  else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}}]);
+  ["deposit","expense"].forEach(function(t,k){
+    var list=newest.filter(function(o){return o.e.type===t}),box=boxes[1+k];
+    if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":"No expenses recorded yet.");
+    table(box,list,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var b=el("button","del","Delete");b.type="button";b.setAttribute("aria-label","Delete entry "+String(o.e.id));b.addEventListener("click",function(){del(o.e.id,b)});td.appendChild(b)}}]);
+  });
+}
+function show(v){
+  if(!["dashboard","deposit","expense"].includes(v))v="dashboard";
+  document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
+  if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
+}
+document.querySelectorAll("nav button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
+$("retry").addEventListener("click",function(){load()});
+window.addEventListener("focus",function(){load()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
+setInterval(function(){if(!document.hidden)load()},15000);
+var h=location.hash.slice(1);show(["dashboard","deposit","expense"].indexOf(h)>=0?h:"dashboard");
+load();
+})();
+</script>
+</body>
+</html>
