@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Money Tracker</title>
-<meta name="description" content="A simple shared money tracker for deposits, expenses and remaining balances in Indian rupees.">
-<meta property="og:title" content="Money Tracker">
+<title>Airavata Money Tracker</title>
+<meta name="description" content="Airavata Money Tracker keeps deposits, expenses, and balances organized in Indian rupees.">
+<meta property="og:title" content="Airavata Money Tracker">
 <meta property="og:description" content="Keep track of deposited money, expenses and your remaining balance.">
 <link rel="icon" type="image/png" href="/favicon.png">
 <style>
@@ -16,7 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,
 nav{width:220px;background:var(--side);color:#e9e4d6;padding:20px 14px;flex-shrink:0;position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#718079 transparent}
 nav::-webkit-scrollbar,.tablewrap::-webkit-scrollbar{width:8px;height:8px}
 nav::-webkit-scrollbar-thumb,.tablewrap::-webkit-scrollbar-thumb{background:#9ba69f88;border-radius:9px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;padding:0 6px 22px;letter-spacing:-.01em;flex:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;padding:0 6px 22px;letter-spacing:-.01em;flex:none}
 .brand img{width:38px;height:38px;background:#fff;object-fit:contain;border-radius:9px;padding:3px;flex:none}
 .brand-copy{min-width:0}
 .brand small{display:block;font-weight:400;font-size:12px;color:#a9b3ab}
@@ -54,6 +54,8 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .pill{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600}
 .pill.g{background:var(--green-bg)}.pill.r{background:var(--red-bg)}
 .del{background:none;border:1px solid var(--line);color:var(--red);border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px}
+.restore{background:var(--green-bg);border:1px solid #b8d9c4;color:var(--green);border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
+.restored-badge{display:inline-block;background:var(--blue-bg);color:var(--blue);border-radius:99px;padding:3px 9px;font-size:12px;font-weight:600}
 .del:disabled{opacity:.5}
 .pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:var(--muted);font-size:13px}
 .page-buttons{display:flex;gap:8px}
@@ -69,6 +71,7 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .dialog-button.danger{background:var(--red);color:white;border-color:var(--red);font-weight:650}
 .dialog-button:disabled{opacity:.55;cursor:wait}
 .state{padding:28px;text-align:center;color:var(--muted)}
+.log-caption{text-transform:none;letter-spacing:0;margin:-4px 0 10px;color:var(--muted);font-size:13px}
 .banner{background:var(--red-bg);color:var(--red);padding:10px 14px;border-radius:8px;margin-bottom:16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .banner button{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:3px 10px;cursor:pointer}
 .skel{height:14px;border-radius:6px;background:var(--line);margin:10px 0;animation:p 1.2s infinite ease-in-out}
@@ -102,7 +105,7 @@ form .notef,form .btn{grid-column:1/-1}
 <body>
 <div class="app">
 <nav aria-label="Sections">
-  <div class="brand"><img src="/money-tracker-logo.png" alt=""><span class="brand-copy">Money Tracker<small>Shared money, in rupees</small></span></div>
+  <div class="brand"><img src="/money-tracker-logo.png" alt=""><span class="brand-copy">Airavata Money Tracker<small>Shared money, in rupees</small></span></div>
   <div class="nav-links">
   <button data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
   <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
@@ -122,6 +125,9 @@ form .notef,form .btn{grid-column:1/-1}
     </div>
     <h2>Latest activity</h2>
     <div class="card" id="d-list"></div>
+    <h2>Deletion log</h2>
+    <p class="label log-caption">Deleted entries are retained with the date they were removed.</p>
+    <div class="card list" id="deleted-list"></div>
   </section>
 
   <section id="v-deposit" class="view" hidden></section>
@@ -158,8 +164,8 @@ form .notef,form .btn{grid-column:1/-1}
 <script>
 (function(){
 "use strict";
-var entries=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
-var historyPages={deposit:1,expense:1},pageSize=10;
+var entries=[],deletedEntries=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
+var historyPages={deposit:1,expense:1,deletions:1},pageSize=10;
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 function money(n){return fmt.format(n)}
 function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
@@ -237,11 +243,24 @@ function del(id,btn,note){
     .catch(function(e){btn.disabled=false;btn.textContent="Delete";throw e});
   },true);
 }
+function restoreDeletion(item,btn){
+  var entry=item.entry,label=entry.type==="deposit"?"Deposit":"Expense";
+  openDialog("Revert this "+entry.type+"?","Put "+money(entry.amount)+" back in "+label+" history? Its original date and note will be kept, and the totals will update.","Revert "+entry.type,function(){
+    btn.disabled=true;btn.textContent="Reverting…";
+    return fetch("/api/entries/deletions/"+encodeURIComponent(item.id)+"/restore",{method:"POST",credentials:"include"})
+    .then(function(r){if(r.status!==201&&!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||"Could not revert ("+r.status+")")});return r.json()})
+    .then(function(){return load()})
+    .catch(function(error){btn.disabled=false;btn.textContent="Revert";throw error});
+  });
+}
 function load(){
   if(loading)return Promise.resolve();loading=true;if(!loaded)render();
-  return fetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}})
-  .then(function(r){if(!r.ok)throw new Error("Could not load entries ("+r.status+")");return r.json()})
-  .then(function(d){if(!Array.isArray(d))throw new Error("Unexpected response");entries=d;loaded=true;loadError=null})
+  return Promise.all([
+    fetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}}),
+    fetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}})
+  ])
+  .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load money history ("+r.status+")");return r.json()}))})
+  .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];loaded=true;loadError=null})
   .catch(function(e){loadError=e.message||"Could not load entries."})
   .finally(function(){loading=false;render()});
 }
@@ -269,7 +288,7 @@ function amtCell(td,e){var d=e.type==="deposit";td.className="num "+(d?"g":"r");
 function ordered(){var arr=entries.map(function(e,i){return{e:e,i:i}});arr.sort(function(a,b){return a.e.date<b.e.date?-1:a.e.date>b.e.date?1:a.i-b.i});return arr}
 function render(){
   $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
-  var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list")];
+  var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list"),$("deleted-list")];
   if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});return}
   $("d-bal").textContent=money(T.bal);
   $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
@@ -288,6 +307,25 @@ function render(){
     table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var b=el("button","del","Delete");b.type="button";b.setAttribute("aria-label","Delete entry "+String(o.e.id));b.addEventListener("click",function(){del(o.e.id,b,o.e.note||"this entry")});td.appendChild(b)}}]);
     addPagination(box,t,list.length);
   });
+  var deletionBox=boxes[3];
+  if(!deletedEntries.length)empty(deletionBox,"No deletions yet. Removed entries will be recorded here.");
+  else{
+    historyPages.deletions=Math.min(historyPages.deletions,Math.max(1,Math.ceil(deletedEntries.length/pageSize)));
+    var deletionRows=deletedEntries.slice((historyPages.deletions-1)*pageSize,historyPages.deletions*pageSize).map(function(item){return{id:item.id,entry:item.entry,deletedAt:item.deletedAt,restoredAt:item.restoredAt}});
+    table(deletionBox,deletionRows,[
+      {h:"Deleted at",cell:function(td,o){var date=new Date(o.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(o.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
+      {h:"Type",cell:function(td,o){typePill(td,o.entry)}},
+      {h:"Entry date",cell:function(td,o){td.textContent=fmtDate(o.entry.date)}},
+      {h:"Note",cls:"note",cell:function(td,o){td.textContent=o.entry.note||"—"}},
+      {h:"Amount",num:true,cell:function(td,o){amtCell(td,o.entry)}},
+      {h:"Action",num:true,cell:function(td,o){
+        if(o.restoredAt){td.appendChild(el("span","restored-badge","Restored"));return}
+        var b=el("button","restore","Revert");b.type="button";b.setAttribute("aria-label","Revert "+o.entry.type+" entry "+String(o.entry.note||""));
+        b.addEventListener("click",function(){restoreDeletion(o,b)});td.appendChild(b);
+      }}
+    ]);
+    addPagination(deletionBox,"deletions",deletedEntries.length);
+  }
 }
 function show(v){
   if(!["dashboard","deposit","expense"].includes(v))v="dashboard";

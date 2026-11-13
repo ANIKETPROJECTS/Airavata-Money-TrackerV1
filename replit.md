@@ -1,6 +1,6 @@
-# Money Tracker
+# Airavata Money Tracker
 
-A small Express app for tracking deposits, expenses, and running balances in Indian rupees.
+Airavata Money Tracker is a small Express app for tracking deposits, expenses, and running balances in Indian rupees.
 
 ## Run & Operate
 

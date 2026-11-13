@@ -1,4 +1,4 @@
-import { writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +11,16 @@ const entries = [
 ];
 
 const file = fileURLToPath(new URL('./data.json', import.meta.url));
-writeFileSync(`${file}.tmp`, JSON.stringify(entries, null, 2) + '\n', { mode: 0o600 });
+let deletionLog = [];
+try {
+  const previous = JSON.parse(readFileSync(file, 'utf8'));
+  if (!Array.isArray(previous)) {
+    if (!Array.isArray(previous.deletionLog)) throw new Error('Existing deletion log is invalid; refusing to replace data.json.');
+    deletionLog = previous.deletionLog;
+  }
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+writeFileSync(`${file}.tmp`, JSON.stringify({ entries, deletionLog }, null, 2) + '\n', { mode: 0o600 });
 renameSync(`${file}.tmp`, file);
-process.stdout.write(`Wrote ${entries.length} entries to data.json (previous entries replaced).\n`);
+process.stdout.write(`Wrote ${entries.length} entries to data.json (previous entries replaced; ${deletionLog.length} deletion log records retained).\n`);

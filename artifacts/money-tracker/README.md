@@ -1,17 +1,21 @@
-# Money Tracker
+# Airavata Money Tracker
 
 Express and plain HTML/CSS/JS. No database or frontend build is used.
 
 From this folder, run `node server.js` (or `pnpm start`). The server uses `PORT`, defaulting to 5000.
 
-All records live in `data.json` beside `server.js`. The server creates an empty file on first start, reads it on every request and writes it on every add/delete. It never automatically seeds or resets it.
+All records live in `data.json` beside `server.js`. The file contains active `entries` and a `deletionLog` with a timestamp and full copy of every removed entry. The server creates an empty store on first start and updates this file on every add/delete. Older array-format data files are still read; their entries are preserved, and the first change writes them in the combined format.
 
-Edit the starting list in `seed.js`, then run `node seed.js` **from this folder**. This deliberately replaces all current entries. Stop the server first if other people are using it. The example list produces ₹10,000 deposited, ₹1,500 expense and ₹8,500 remaining.
+Edit the starting list in `seed.js`, then run `node seed.js` **from this folder**. This deliberately replaces all active entries but retains existing deletion records. Stop the server first if other people are using it. The example list produces ₹10,000 deposited, ₹1,500 expense and ₹8,500 remaining.
 
 API:
 - `GET /api/entries` → array in insertion order
+- `GET /api/entries/deletions` → newest-first deletion records, each with `id`, `deletedAt`, and the full deleted `entry`
+- `POST /api/entries/deletions/:id/restore` → puts the original entry back in its original deposit/expense type and marks the deletion record as restored
 - `POST /api/entries` → `{type, date, amount, note}`; server generates `id`
 - `DELETE /api/entries/:id` → 204
+
+The Dashboard displays the deletion log. Entries deleted before logging was added cannot be recovered retroactively.
 
 Balances use integer paise in the browser. Running balances are calculated by entry date, then insertion order for entries on the same date, and displayed newest first.
 
