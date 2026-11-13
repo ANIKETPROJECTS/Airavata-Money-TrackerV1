@@ -8,7 +8,7 @@ router = "path"
 
 [[services]]
 name = "web"
-paths = ["/", "/api/entries"]
+paths = ["/", "/api/entries", "/api/auth"]
 localPort = 23703
 
 [services.development]

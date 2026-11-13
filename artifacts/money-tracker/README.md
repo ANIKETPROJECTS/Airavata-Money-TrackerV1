@@ -4,6 +4,8 @@ Express and plain HTML/CSS/JS. No database or frontend build is used.
 
 From this folder, run `node server.js` (or `pnpm start`). The server uses `PORT`, defaulting to 5000.
 
+The app has one login and no sign-up. Set `TRACKER_USER_ID`, `TRACKER_PASSWORD`, and `SESSION_SECRET` in Replit Secrets before starting the server. The server refuses to start if any are missing. Never put these values in source code. Successful sign-ins use an HttpOnly, SameSite cookie that expires after 12 hours; sessions are held in server memory and sign-out invalidates the session. Restarting the server requires signing in again.
+
 All records live in `data.json` beside `server.js`. The file contains active `entries` and a `deletionLog` with a timestamp and full copy of every removed entry. The server creates an empty store on first start and updates this file on every add/delete. Older array-format data files are still read; their entries are preserved, and the first change writes them in the combined format.
 
 Edit the starting list in `seed.js`, then run `node seed.js` **from this folder**. This deliberately replaces all active entries but retains existing deletion records. Stop the server first if other people are using it. The example list produces ₹10,000 deposited, ₹1,500 expense and ₹8,500 remaining.

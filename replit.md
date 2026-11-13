@@ -8,6 +8,7 @@ Airavata Money Tracker is a small Express app for tracking deposits, expenses, a
 - Core files: `artifacts/money-tracker/server.js`, `seed.js`, and `public/index.html`.
 - Run `cd artifacts/money-tracker && node seed.js` only to deliberately replace the ledger with the editable starting list.
 - Tracker documentation: `artifacts/money-tracker/README.md`. It does not use the shared database or React.
+- The tracker has a single login configured only through Replit Secrets: `TRACKER_USER_ID`, `TRACKER_PASSWORD`, and `SESSION_SECRET`. Never add their values to source files.
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
 - `pnpm run typecheck` — full typecheck across all packages

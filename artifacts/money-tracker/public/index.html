@@ -11,8 +11,8 @@
 <style>
 :root{--bg:#f4f1ea;--panel:#fbf9f4;--ink:#22302b;--muted:#6b766f;--line:#e2ddd0;--green:#1f7a4d;--green-bg:#e3f1e8;--red:#b23a3a;--red-bg:#f6e3e1;--blue:#2556a6;--blue-bg:#e2eaf7;--side:#22302b}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh}
-.app{display:flex;height:100dvh;min-height:100dvh;overflow:hidden}
+body{margin:0;width:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh}
+.app{display:flex;width:100%;height:100dvh;min-height:100dvh;overflow:hidden}
 nav{width:220px;background:var(--side);color:#e9e4d6;padding:20px 14px;flex-shrink:0;position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#718079 transparent}
 nav::-webkit-scrollbar,.tablewrap::-webkit-scrollbar{width:8px;height:8px}
 nav::-webkit-scrollbar-thumb,.tablewrap::-webkit-scrollbar-thumb{background:#9ba69f88;border-radius:9px}
@@ -21,12 +21,23 @@ nav::-webkit-scrollbar-thumb,.tablewrap::-webkit-scrollbar-thumb{background:#9ba
 .brand-copy{min-width:0}
 .brand small{display:block;font-weight:400;font-size:12px;color:#a9b3ab}
 .nav-links{display:flex;flex-direction:column;gap:4px;overflow-y:auto;flex:1;min-height:0}
+.nav-footer{display:flex;flex-direction:column;flex:none}
 nav button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left;transition:background .15s}
 nav button:hover{background:rgba(255,255,255,.07)}
 nav button[aria-current=page]{background:#f4f1ea;color:var(--side);font-weight:600}
 nav svg{width:18px;height:18px;flex-shrink:0}
-.admin-button{margin-top:auto;flex:none;border-top:1px solid #ffffff20!important;border-radius:0!important;padding-top:16px!important}
-main{flex:1;padding:32px clamp(16px,4vw,48px);max-width:980px;min-width:0;height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 95% 7%,#dce9e3 0,transparent 34%),radial-gradient(ellipse at 80% 95%,#e7eaf1 0,transparent 38%),var(--bg)}
+.nav-footer .admin-button{flex:none;border-top:1px solid #ffffff20!important;border-radius:0!important;padding-top:16px!important}
+.nav-footer .logout-button{flex:none;color:#d9e0db}
+.login-screen{position:fixed;inset:0;z-index:20;min-height:100dvh;padding:24px;display:grid;place-items:center;overflow:auto;background:var(--bg)}
+.login-card{width:min(100%,420px);padding:32px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 48px #22302b12}
+.login-logo{display:block;width:62px;height:62px;padding:4px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;margin:0 auto 16px}
+.login-card h1{text-align:center;font-size:23px;margin:0 0 4px}
+.login-intro{text-align:center;color:var(--muted);margin:0 0 24px}
+.login-form{display:grid;grid-template-columns:1fr;gap:14px}
+.login-form input{background:#fff;padding:11px 12px}
+.login-form .btn{width:100%;margin-top:4px}
+.login-form .msg{min-height:20px;margin:0}
+main{flex:1;padding:32px clamp(16px,4vw,48px);max-width:none;min-width:0;height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 95% 7%,#dce9e3 0,transparent 34%),radial-gradient(ellipse at 80% 95%,#e7eaf1 0,transparent 38%),var(--bg)}
 h1{font-size:24px;margin:0 0 20px;letter-spacing:-.02em}
 h2{font-size:16px;margin:28px 0 10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
@@ -92,7 +103,10 @@ nav{width:100%;height:auto;max-height:42vh;position:sticky;top:0;z-index:2;paddi
 .brand small{font-size:11px}
 .nav-links{flex:none;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 nav button{flex:1;min-width:76px;justify-content:center;flex-direction:column;gap:2px;font-size:12px;padding:8px 4px}
-.admin-button{align-self:flex-end;min-width:auto!important;flex:none!important;flex-direction:row!important;border-top:0!important;margin-top:0;padding:6px 9px!important}
+ .nav-footer{flex-direction:row;justify-content:flex-end;gap:4px}
+ .nav-footer button{align-self:auto;min-width:auto!important;flex:none!important;flex-direction:row!important;border-top:0!important;margin-top:0!important;padding:6px 9px!important}
+ .login-screen{padding:16px}
+ .login-card{padding:26px 22px}
 main{height:auto;min-height:58vh;overflow:visible;padding:20px 14px}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
@@ -103,7 +117,20 @@ form .notef,form .btn{grid-column:1/-1}
 </style>
 </head>
 <body>
-<div class="app">
+<main id="login-screen" class="login-screen" hidden>
+  <section class="login-card" aria-labelledby="login-title">
+    <img class="login-logo" src="/money-tracker-logo.png" alt="Airavata Money Tracker wallet logo">
+    <h1 id="login-title">Airavata Money Tracker</h1>
+    <p class="login-intro">Sign in to access your money tracker.</p>
+    <form class="login-form" id="login-form">
+      <label>User ID<input type="email" name="userId" autocomplete="username" maxlength="256" required></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
+      <button class="btn g" id="login-submit" type="submit">Sign in</button>
+      <p class="msg" id="login-message" role="alert" aria-live="polite"></p>
+    </form>
+  </section>
+</main>
+<div class="app" id="tracker-app" hidden>
 <nav aria-label="Sections">
   <div class="brand"><img src="/money-tracker-logo.png" alt=""><span class="brand-copy">Airavata Money Tracker<small>Shared money, in rupees</small></span></div>
   <div class="nav-links">
@@ -111,7 +138,10 @@ form .notef,form .btn{grid-column:1/-1}
   <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
   <button data-view="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>Expense</button>
   </div>
-  <button class="admin-button" id="admin-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>Admin</button>
+  <div class="nav-footer">
+    <button class="logout-button" id="logout-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Sign out</button>
+    <button class="admin-button" id="admin-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>Admin</button>
+  </div>
 </nav>
 <main>
   <div id="banner" class="banner" role="alert" hidden><span id="bannerText"></span><button id="retry" type="button">Retry</button></div>
@@ -171,6 +201,12 @@ function money(n){return fmt.format(n)}
 function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
 function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
 function $(id){return document.getElementById(id)}
+function apiFetch(url,options){
+  return fetch(url,options).then(function(response){
+    if(response.status===401)showLogin("Your session expired. Sign in again.",true);
+    return response;
+  });
+}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function cents(n){return Math.round(Number(n)*100)}
 function totals(){var d=0,x=0;entries.forEach(function(e){if(e.type==="deposit")d+=cents(e.amount);else if(e.type==="expense")x+=cents(e.amount)});return{dep:d/100,exp:x/100,bal:(d-x)/100}}
@@ -207,7 +243,7 @@ document.addEventListener("keydown",function(event){
     else if(!event.shiftKey&&document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus()}
   }
 });
-$("admin-button").addEventListener("click",function(){openDialog("Admin","Admin access is not set up yet. There is no login for this app.","Got it")});
+$("admin-button").addEventListener("click",function(){openDialog("Admin","You are signed in with the app's single account.","Got it")});
 
 // Build typed views
 ["deposit","expense"].forEach(function(t){
@@ -229,7 +265,7 @@ function submit(type,f){
 }
 function saveEntry(type,f,date,amount,note){
   var btn=f.querySelector(".btn"),orig=btn.textContent;btn.disabled=true;btn.textContent="Saving…";setMsg(f,"",true);
-  return fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:amount,note:note})})
+  return apiFetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:amount,note:note})})
   .then(function(r){if(r.status!==201&&!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||j.message||"Could not save ("+r.status+")")})})
   .then(function(){f.amount.value="";f.note.value="";historyPages[type]=1;setMsg(f,(type==="deposit"?"Deposit":"Expense")+" of "+money(amount)+" saved.",true);return load()})
   .catch(function(e){setMsg(f,e.message||"Could not save. Check your connection.");throw e})
@@ -238,7 +274,7 @@ function saveEntry(type,f,date,amount,note){
 function del(id,btn,note){
   openDialog("Delete this entry?","Delete “"+note+"”? This cannot be undone.","Delete entry",function(){
     btn.disabled=true;btn.textContent="Deleting…";
-    return fetch("/api/entries/"+encodeURIComponent(id),{method:"DELETE",credentials:"include"})
+    return apiFetch("/api/entries/"+encodeURIComponent(id),{method:"DELETE",credentials:"include"})
     .then(function(r){if(r.status!==204&&!r.ok)throw new Error("Could not delete ("+r.status+")");return load()})
     .catch(function(e){btn.disabled=false;btn.textContent="Delete";throw e});
   },true);
@@ -247,7 +283,7 @@ function restoreDeletion(item,btn){
   var entry=item.entry,label=entry.type==="deposit"?"Deposit":"Expense";
   openDialog("Revert this "+entry.type+"?","Put "+money(entry.amount)+" back in "+label+" history? Its original date and note will be kept, and the totals will update.","Revert "+entry.type,function(){
     btn.disabled=true;btn.textContent="Reverting…";
-    return fetch("/api/entries/deletions/"+encodeURIComponent(item.id)+"/restore",{method:"POST",credentials:"include"})
+    return apiFetch("/api/entries/deletions/"+encodeURIComponent(item.id)+"/restore",{method:"POST",credentials:"include"})
     .then(function(r){if(r.status!==201&&!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||"Could not revert ("+r.status+")")});return r.json()})
     .then(function(){return load()})
     .catch(function(error){btn.disabled=false;btn.textContent="Revert";throw error});
@@ -256,8 +292,8 @@ function restoreDeletion(item,btn){
 function load(){
   if(loading)return Promise.resolve();loading=true;if(!loaded)render();
   return Promise.all([
-    fetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}}),
-    fetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}})
+    apiFetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}})
   ])
   .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load money history ("+r.status+")");return r.json()}))})
   .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];loaded=true;loadError=null})
@@ -333,13 +369,42 @@ function show(v){
   document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
 }
-document.querySelectorAll("nav button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
+function showLogin(message,isError){
+  $("tracker-app").hidden=true;$("login-screen").hidden=false;
+  $("login-message").textContent=message||"";
+  $("login-message").className="msg "+(isError?"err":message?"ok":"");
+  $("login-form").elements.userId.focus();
+}
+function showTracker(){
+  $("login-screen").hidden=true;$("tracker-app").hidden=false;
+  var h=location.hash.slice(1);show(["dashboard","deposit","expense"].indexOf(h)>=0?h:"dashboard");
+  load();
+}
+$("login-form").addEventListener("submit",function(event){
+  event.preventDefault();
+  var form=event.currentTarget,button=$("login-submit"),message=$("login-message");
+  button.disabled=true;button.textContent="Signing in…";message.textContent="";message.className="msg";
+  fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({userId:form.elements.userId.value,password:form.elements.password.value})})
+    .then(function(response){return response.json().catch(function(){return{}}).then(function(data){if(!response.ok)throw new Error(data.error||"Sign-in failed. Try again.");return data})})
+    .then(function(){form.reset();showTracker()})
+    .catch(function(error){message.textContent=error.message||"Sign-in failed. Try again.";message.className="msg err"})
+    .finally(function(){button.disabled=false;button.textContent="Sign in"});
+});
+$("logout-button").addEventListener("click",function(){
+  fetch("/api/auth/logout",{method:"POST",credentials:"include"})
+    .then(function(response){if(!response.ok)throw new Error("Sign out failed.")})
+    .then(function(){ $("login-form").reset();showLogin("You have signed out.",false) })
+    .catch(function(){openDialog("Couldn't sign out","Please try again.","Close")});
+});
+document.querySelectorAll("nav button[data-view]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
 $("retry").addEventListener("click",function(){load()});
-window.addEventListener("focus",function(){load()});
-document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
-setInterval(function(){if(!document.hidden)load()},15000);
-var h=location.hash.slice(1);show(["dashboard","deposit","expense"].indexOf(h)>=0?h:"dashboard");
-load();
+window.addEventListener("focus",function(){if(!$("tracker-app").hidden)load()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&!$("tracker-app").hidden)load()});
+setInterval(function(){if(!document.hidden&&!$("tracker-app").hidden)load()},15000);
+fetch("/api/auth/session",{credentials:"include",headers:{Accept:"application/json"}})
+  .then(function(response){if(!response.ok)throw new Error("Could not check sign-in status.");return response.json()})
+  .then(function(session){if(session.authenticated)showTracker();else showLogin()})
+  .catch(function(){showLogin("Couldn't check sign-in status. Refresh and try again.",true)});
 })();
 </script>
 </body>

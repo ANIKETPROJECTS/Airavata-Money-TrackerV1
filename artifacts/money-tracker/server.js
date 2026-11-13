@@ -1,5 +1,5 @@
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -7,6 +7,18 @@ import path from 'node:path';
 const folder = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(folder, 'data.json');
 const app = express();
+const trackerUserId = process.env.TRACKER_USER_ID;
+const trackerPassword = process.env.TRACKER_PASSWORD;
+const sessionSecret = process.env.SESSION_SECRET;
+for (const key of ['TRACKER_USER_ID', 'TRACKER_PASSWORD', 'SESSION_SECRET']) {
+  if (!process.env[key]) throw new Error(`Required Replit Secret ${key} is missing.`);
+}
+const sessionLifetimeMs = 12 * 60 * 60 * 1000;
+const sessionCookie = 'airavata_tracker_session';
+const activeSessions = new Map();
+const loginAttempts = new Map();
+const loginWindowMs = 15 * 60 * 1000;
+const maxLoginAttempts = 10;
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
 app.use((_req, res, next) => {
@@ -58,6 +70,115 @@ try {
 }
 readStore(); // Refuse to silently overwrite a damaged file.
 
+function constantTimeTextEqual(left, right) {
+  const leftHash = createHash('sha256').update(String(left)).digest();
+  const rightHash = createHash('sha256').update(String(right)).digest();
+  return timingSafeEqual(leftHash, rightHash);
+}
+
+function signSession(payload) {
+  return createHmac('sha256', sessionSecret).update(payload).digest('base64url');
+}
+
+function getCookie(req, name) {
+  const cookies = req.headers.cookie || '';
+  for (const part of cookies.split(';')) {
+    const index = part.indexOf('=');
+    if (index !== -1 && part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
+  }
+  return '';
+}
+
+function readSession(req) {
+  const token = getCookie(req, sessionCookie);
+  const separator = token.lastIndexOf('.');
+  if (separator < 1) return null;
+  const payload = token.slice(0, separator);
+  const suppliedSignature = Buffer.from(token.slice(separator + 1), 'base64url');
+  const expectedSignature = Buffer.from(signSession(payload), 'base64url');
+  if (suppliedSignature.length !== expectedSignature.length
+      || !timingSafeEqual(suppliedSignature, expectedSignature)) return null;
+  try {
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const remaining = session.expiresAt - Date.now();
+    if (typeof session.id !== 'string' || !Number.isSafeInteger(session.expiresAt)
+        || remaining <= 0 || remaining > sessionLifetimeMs) return null;
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+function hasValidSession(req) {
+  const session = readSession(req);
+  return Boolean(session && activeSessions.get(session.id) === session.expiresAt);
+}
+
+function isSecureRequest(req) {
+  const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  return process.env.NODE_ENV === 'production' || req.secure || forwardedProtocol === 'https';
+}
+
+function setSessionCookie(req, res, token) {
+  const secure = isSecureRequest(req);
+  res.setHeader('Set-Cookie', `${sessionCookie}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(sessionLifetimeMs / 1000)}${secure ? '; Secure' : ''}`);
+}
+
+function requireLogin(req, res, next) {
+  if (!hasValidSession(req)) return res.status(401).json({ error: 'Please sign in to continue.' });
+  next();
+}
+
+app.get('/api/auth/session', (req, res) => {
+  res.json({ authenticated: hasValidSession(req) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const now = Date.now();
+  const key = req.socket.remoteAddress || 'unknown';
+  let attempts = loginAttempts.get(key);
+  if (!attempts || now - attempts.startedAt >= loginWindowMs) {
+    attempts = { startedAt: now, count: 0 };
+    loginAttempts.set(key, attempts);
+  }
+  if (attempts.count >= maxLoginAttempts) {
+    res.setHeader('Retry-After', String(Math.ceil((attempts.startedAt + loginWindowMs - now) / 1000)));
+    return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
+  }
+
+  const suppliedUserId = typeof req.body?.userId === 'string' && req.body.userId.length <= 256
+    ? req.body.userId.trim().toLowerCase()
+    : '';
+  const suppliedPassword = typeof req.body?.password === 'string' && req.body.password.length <= 1024
+    ? req.body.password
+    : '';
+  const userMatches = constantTimeTextEqual(suppliedUserId, trackerUserId.trim().toLowerCase());
+  const passwordMatches = constantTimeTextEqual(suppliedPassword, trackerPassword);
+  if (!userMatches || !passwordMatches) {
+    attempts.count += 1;
+    return res.status(401).json({ error: 'Invalid user ID or password.' });
+  }
+
+  loginAttempts.delete(key);
+  for (const [id, expiresAt] of activeSessions) {
+    if (expiresAt <= now) activeSessions.delete(id);
+  }
+  const session = { id: randomUUID(), expiresAt: now + sessionLifetimeMs };
+  activeSessions.set(session.id, session.expiresAt);
+  const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
+  setSessionCookie(req, res, `${payload}.${signSession(payload)}`);
+  res.json({ authenticated: true });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const session = readSession(req);
+  if (session) activeSessions.delete(session.id);
+  const secure = isSecureRequest(req);
+  res.setHeader('Set-Cookie', `${sessionCookie}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secure ? '; Secure' : ''}`);
+  res.status(204).end();
+});
+
+app.use('/api/entries', requireLogin);
 app.get('/api/entries', (_req, res) => res.json(readStore().entries));
 app.get('/api/entries/deletions', (_req, res) => res.json(readStore().deletionLog));
 app.post('/api/entries', (req, res) => {
@@ -100,7 +221,7 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found
 app.use(express.static(path.join(folder, 'public')));
 app.use((error, _req, res, _next) => {
   const status = error.type === 'entity.parse.failed' ? 400 : error.status === 413 ? 413 : 500;
-  if (status === 500) process.stderr.write(`Money tracker: ${error.message}\n`);
+  if (status === 500) process.stderr.write(`Airavata Money Tracker: ${error.message}\n`);
   res.status(status).json({ error: status === 400 ? 'Invalid JSON.' : status === 413 ? 'Request too large.' : 'Could not read or save data. Check data.json and server logs.' });
 });
 const port = Number(process.env.PORT || 5000);
