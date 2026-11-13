@@ -7,20 +7,26 @@
 <meta name="description" content="A simple shared money tracker for deposits, expenses and remaining balances in Indian rupees.">
 <meta property="og:title" content="Money Tracker">
 <meta property="og:description" content="Keep track of deposited money, expenses and your remaining balance.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2321312b'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='45' fill='white'%3E₹%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>
 :root{--bg:#f4f1ea;--panel:#fbf9f4;--ink:#22302b;--muted:#6b766f;--line:#e2ddd0;--green:#1f7a4d;--green-bg:#e3f1e8;--red:#b23a3a;--red-bg:#f6e3e1;--blue:#2556a6;--blue-bg:#e2eaf7;--side:#22302b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh}
-.app{display:flex;min-height:100dvh}
-nav{width:220px;background:var(--side);color:#e9e4d6;padding:24px 14px;flex-shrink:0;position:sticky;top:0;height:100dvh}
-.brand{font-weight:700;font-size:18px;padding:0 10px 22px;letter-spacing:-.01em}
+.app{display:flex;height:100dvh;min-height:100dvh;overflow:hidden}
+nav{width:220px;background:var(--side);color:#e9e4d6;padding:20px 14px;flex-shrink:0;position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#718079 transparent}
+nav::-webkit-scrollbar,.tablewrap::-webkit-scrollbar{width:8px;height:8px}
+nav::-webkit-scrollbar-thumb,.tablewrap::-webkit-scrollbar-thumb{background:#9ba69f88;border-radius:9px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;padding:0 6px 22px;letter-spacing:-.01em;flex:none}
+.brand img{width:38px;height:38px;background:#fff;object-fit:contain;border-radius:9px;padding:3px;flex:none}
+.brand-copy{min-width:0}
 .brand small{display:block;font-weight:400;font-size:12px;color:#a9b3ab}
+.nav-links{display:flex;flex-direction:column;gap:4px;overflow-y:auto;flex:1;min-height:0}
 nav button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left;transition:background .15s}
 nav button:hover{background:rgba(255,255,255,.07)}
 nav button[aria-current=page]{background:#f4f1ea;color:var(--side);font-weight:600}
 nav svg{width:18px;height:18px;flex-shrink:0}
-main{flex:1;padding:32px clamp(16px,4vw,48px);max-width:980px;min-width:0}
+.admin-button{margin-top:auto;flex:none;border-top:1px solid #ffffff20!important;border-radius:0!important;padding-top:16px!important}
+main{flex:1;padding:32px clamp(16px,4vw,48px);max-width:980px;min-width:0;height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 95% 7%,#dce9e3 0,transparent 34%),radial-gradient(ellipse at 80% 95%,#e7eaf1 0,transparent 38%),var(--bg)}
 h1{font-size:24px;margin:0 0 20px;letter-spacing:-.02em}
 h2{font-size:16px;margin:28px 0 10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
@@ -39,16 +45,29 @@ input{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .msg{grid-column:1/-1;font-size:13px;min-height:20px;margin:0}
 .msg.err{color:var(--red)}.msg.ok{color:var(--green)}
-.tablewrap{overflow-x:auto}
+.tablewrap{overflow:auto;max-height:min(62vh,560px);scrollbar-width:thin;scrollbar-color:#aeb8b0 transparent}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;position:sticky;top:0;background:var(--panel);z-index:1}
 td.num,th.num{text-align:right;white-space:nowrap}
 td.note{word-break:break-word;min-width:120px;max-width:320px}
 .pill{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600}
 .pill.g{background:var(--green-bg)}.pill.r{background:var(--red-bg)}
 .del{background:none;border:1px solid var(--line);color:var(--red);border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px}
 .del:disabled{opacity:.5}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;color:var(--muted);font-size:13px}
+.page-buttons{display:flex;gap:8px}
+.page-button,.dialog-button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+.page-button:disabled{opacity:.45;cursor:not-allowed}
+.modal{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:20px}
+.modal-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#15201dc2;cursor:default}
+.dialog-panel{position:relative;width:min(100%,440px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 24px 70px #0004;animation:f .16s ease}
+.dialog-panel h2{margin:0 0 8px;font-size:20px}
+.dialog-message{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.dialog-button.primary{background:var(--green);color:white;border-color:var(--green);font-weight:650}
+.dialog-button.danger{background:var(--red);color:white;border-color:var(--red);font-weight:650}
+.dialog-button:disabled{opacity:.55;cursor:wait}
 .state{padding:28px;text-align:center;color:var(--muted)}
 .banner{background:var(--red-bg);color:var(--red);padding:10px 14px;border-radius:8px;margin-bottom:16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .banner button{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:3px 10px;cursor:pointer}
@@ -57,29 +76,39 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .view{animation:f .2s ease}
 @keyframes f{from{opacity:0;transform:translateY(4px)}}
 [hidden]{display:none!important}
+body:has(.modal:not([hidden])){overflow:hidden}
 @media(max-width:1100px){
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 }
 @media(max-width:767px){
-.app{flex-direction:column}
-nav{width:auto;height:auto;position:sticky;top:0;z-index:2;padding:10px;display:flex;gap:4px;overflow-x:auto}
-.brand{display:none}
-nav button{flex:1;justify-content:center;flex-direction:column;gap:2px;font-size:12px;padding:8px 4px}
-main{padding:20px 14px}
+.app{height:auto;min-height:100dvh;overflow:visible;flex-direction:column}
+nav{width:100%;height:auto;max-height:42vh;position:sticky;top:0;z-index:2;padding:10px 12px;gap:4px;overflow-y:auto}
+.brand{font-size:16px;padding:0 4px 8px}
+.brand img{width:32px;height:32px}
+.brand small{font-size:11px}
+.nav-links{flex:none;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+nav button{flex:1;min-width:76px;justify-content:center;flex-direction:column;gap:2px;font-size:12px;padding:8px 4px}
+.admin-button{align-self:flex-end;min-width:auto!important;flex:none!important;flex-direction:row!important;border-top:0!important;margin-top:0;padding:6px 9px!important}
+main{height:auto;min-height:58vh;overflow:visible;padding:20px 14px}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 .grid2{grid-template-columns:1fr}
+.tablewrap{max-height:55vh}
+.pagination{flex-wrap:wrap}
 }
 </style>
 </head>
 <body>
 <div class="app">
 <nav aria-label="Sections">
-  <div class="brand">Money Tracker<small>Shared money, in rupees</small></div>
+  <div class="brand"><img src="/money-tracker-logo.png" alt=""><span class="brand-copy">Money Tracker<small>Shared money, in rupees</small></span></div>
+  <div class="nav-links">
   <button data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
   <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
   <button data-view="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>Expense</button>
+  </div>
+  <button class="admin-button" id="admin-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>Admin</button>
 </nav>
 <main>
   <div id="banner" class="banner" role="alert" hidden><span id="bannerText"></span><button id="retry" type="button">Retry</button></div>
@@ -100,6 +129,17 @@ form .notef,form .btn{grid-column:1/-1}
 
 </main>
 </div>
+<div class="modal" id="app-dialog" hidden aria-hidden="true">
+  <button class="modal-backdrop" type="button" aria-label="Close dialog"></button>
+  <section class="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-message">
+    <h2 id="dialog-title">Confirm</h2>
+    <p class="dialog-message" id="dialog-message"></p>
+    <div class="dialog-actions">
+      <button class="dialog-button" id="dialog-cancel" type="button">Cancel</button>
+      <button class="dialog-button primary" id="dialog-confirm" type="button">Continue</button>
+    </div>
+  </section>
+</div>
 <template id="tpl-type">
   <h1></h1>
   <div class="card">
@@ -118,7 +158,8 @@ form .notef,form .btn{grid-column:1/-1}
 <script>
 (function(){
 "use strict";
-var entries=[],loaded=false,loading=false,loadError=null;
+var entries=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
+var historyPages={deposit:1,expense:1},pageSize=10;
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 function money(n){return fmt.format(n)}
 function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
@@ -127,6 +168,40 @@ function $(id){return document.getElementById(id)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function cents(n){return Math.round(Number(n)*100)}
 function totals(){var d=0,x=0;entries.forEach(function(e){if(e.type==="deposit")d+=cents(e.amount);else if(e.type==="expense")x+=cents(e.amount)});return{dep:d/100,exp:x/100,bal:(d-x)/100}}
+function openDialog(title,message,confirmLabel,onConfirm,danger){
+  var modal=$("app-dialog"),confirmButton=$("dialog-confirm");
+  dialogReturnFocus=document.activeElement;dialogAction=onConfirm||null;dialogBusy=false;
+  $("dialog-title").textContent=title;$("dialog-message").textContent=message;
+  confirmButton.textContent=confirmLabel||"Close";confirmButton.className="dialog-button "+(danger?"danger":"primary");
+  $("dialog-cancel").hidden=!onConfirm;
+  modal.hidden=false;modal.setAttribute("aria-hidden","false");confirmButton.focus();
+}
+function closeDialog(){
+  if(dialogBusy)return;
+  var modal=$("app-dialog");modal.hidden=true;modal.setAttribute("aria-hidden","true");dialogAction=null;
+  if(dialogReturnFocus&&dialogReturnFocus.isConnected)dialogReturnFocus.focus();
+}
+$("dialog-cancel").addEventListener("click",closeDialog);
+document.querySelector(".modal-backdrop").addEventListener("click",closeDialog);
+$("dialog-confirm").addEventListener("click",function(){
+  if(!dialogAction)return closeDialog();
+  var action=dialogAction,button=$("dialog-confirm");dialogBusy=true;button.disabled=true;button.textContent="Please wait…";$("dialog-cancel").disabled=true;
+  Promise.resolve().then(action).then(function(){dialogBusy=false;button.disabled=false;$("dialog-cancel").disabled=false;closeDialog()}).catch(function(error){
+    dialogBusy=false;button.disabled=false;$("dialog-cancel").disabled=false;closeDialog();
+    openDialog("Couldn't complete that action",error.message||"Please try again.","Close");
+  });
+});
+document.addEventListener("keydown",function(event){
+  if($("app-dialog").hidden)return;
+  if(event.key==="Escape"){event.preventDefault();closeDialog();return}
+  if(event.key==="Tab"){
+    var items=Array.from($("app-dialog").querySelectorAll("button:not([hidden]):not(:disabled)"));
+    if(!items.length)return;
+    if(event.shiftKey&&document.activeElement===items[0]){event.preventDefault();items[items.length-1].focus()}
+    else if(!event.shiftKey&&document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus()}
+  }
+});
+$("admin-button").addEventListener("click",function(){openDialog("Admin","Admin access is not set up yet. There is no login for this app.","Got it")});
 
 // Build typed views
 ["deposit","expense"].forEach(function(t){
@@ -144,19 +219,23 @@ function submit(type,f){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return setMsg(f,"Please choose a date.");
   if(!/^\d+(\.\d{1,2})?$/.test(amt)||!(Number(amt)>0))return setMsg(f,"Enter a positive amount with at most 2 decimal places.");
   if(note.length>500)return setMsg(f,"Note must be 500 characters or fewer.");
+  openDialog("Add "+type+"?", "Save "+money(Number(amt))+" for "+fmtDate(date)+(note?" with note: "+note:"")+"?", "Save "+type, function(){return saveEntry(type,f,date,Number(amt),note)});
+}
+function saveEntry(type,f,date,amount,note){
   var btn=f.querySelector(".btn"),orig=btn.textContent;btn.disabled=true;btn.textContent="Saving…";setMsg(f,"",true);
-  fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:Number(amt),note:note})})
+  return fetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:amount,note:note})})
   .then(function(r){if(r.status!==201&&!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||j.message||"Could not save ("+r.status+")")})})
-  .then(function(){f.amount.value="";f.note.value="";setMsg(f,(type==="deposit"?"Deposit":"Expense")+" of "+money(Number(amt))+" saved.",true);return load()})
-  .catch(function(e){setMsg(f,e.message||"Could not save. Check your connection.")})
+  .then(function(){f.amount.value="";f.note.value="";historyPages[type]=1;setMsg(f,(type==="deposit"?"Deposit":"Expense")+" of "+money(amount)+" saved.",true);return load()})
+  .catch(function(e){setMsg(f,e.message||"Could not save. Check your connection.");throw e})
   .finally(function(){btn.disabled=false;btn.textContent=orig});
 }
-function del(id,btn){
-  if(!confirm("Delete this entry? This cannot be undone."))return;
-  btn.disabled=true;btn.textContent="Deleting…";
-  fetch("/api/entries/"+encodeURIComponent(id),{method:"DELETE",credentials:"include"})
-  .then(function(r){if(r.status!==204&&!r.ok)throw new Error("Could not delete ("+r.status+")");return load()})
-  .catch(function(e){btn.disabled=false;btn.textContent="Delete";alert(e.message||"Could not delete.")});
+function del(id,btn,note){
+  openDialog("Delete this entry?","Delete “"+note+"”? This cannot be undone.","Delete entry",function(){
+    btn.disabled=true;btn.textContent="Deleting…";
+    return fetch("/api/entries/"+encodeURIComponent(id),{method:"DELETE",credentials:"include"})
+    .then(function(r){if(r.status!==204&&!r.ok)throw new Error("Could not delete ("+r.status+")");return load()})
+    .catch(function(e){btn.disabled=false;btn.textContent="Delete";throw e});
+  },true);
 }
 function load(){
   if(loading)return Promise.resolve();loading=true;if(!loaded)render();
@@ -173,6 +252,17 @@ function table(box,rows,cols){
   cols.forEach(function(c){tr.appendChild(el("th",c.num?"num":"",c.h))});h.appendChild(tr);t.appendChild(h);
   var b=el("tbody");rows.forEach(function(r){var row=el("tr");cols.forEach(function(c){var td=el("td",c.cls||(c.num?"num":""));c.cell(td,r);row.appendChild(td)});b.appendChild(row)});
   t.appendChild(b);w.appendChild(t);box.appendChild(w);
+}
+function addPagination(box,type,total){
+  var pages=Math.max(1,Math.ceil(total/pageSize));
+  historyPages[type]=Math.min(historyPages[type],pages);
+  var page=historyPages[type],pager=el("div","pagination"),label=el("span","","Page "+page+" of "+pages+" · "+total+" entries"),buttons=el("div","page-buttons");
+  label.setAttribute("aria-live","polite");
+  var previous=el("button","page-button","Previous");previous.type="button";previous.disabled=page<=1;
+  previous.addEventListener("click",function(){historyPages[type]=Math.max(1,page-1);render()});
+  var next=el("button","page-button","Next");next.type="button";next.disabled=page>=pages;
+  next.addEventListener("click",function(){historyPages[type]=Math.min(pages,page+1);render()});
+  buttons.append(previous,next);pager.append(label,buttons);box.appendChild(pager);
 }
 function typePill(td,e){var d=e.type==="deposit";td.appendChild(el("span","pill "+(d?"g":"r"),d?"Deposit":"Expense"))}
 function amtCell(td,e){var d=e.type==="deposit";td.className="num "+(d?"g":"r");td.textContent=(d?"+ ":"− ")+money(Number(e.amount))}
@@ -193,7 +283,10 @@ function render(){
   ["deposit","expense"].forEach(function(t,k){
     var list=newest.filter(function(o){return o.e.type===t}),box=boxes[1+k];
     if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":"No expenses recorded yet.");
-    table(box,list,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var b=el("button","del","Delete");b.type="button";b.setAttribute("aria-label","Delete entry "+String(o.e.id));b.addEventListener("click",function(){del(o.e.id,b)});td.appendChild(b)}}]);
+    historyPages[t]=Math.min(historyPages[t],Math.max(1,Math.ceil(list.length/pageSize)));
+    var pageRows=list.slice((historyPages[t]-1)*pageSize,historyPages[t]*pageSize);
+    table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var b=el("button","del","Delete");b.type="button";b.setAttribute("aria-label","Delete entry "+String(o.e.id));b.addEventListener("click",function(){del(o.e.id,b,o.e.note||"this entry")});td.appendChild(b)}}]);
+    addPagination(box,t,list.length);
   });
 }
 function show(v){
