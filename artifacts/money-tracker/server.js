@@ -343,7 +343,7 @@ function validCredentialEnvelope(record) {
     && typeof record.id === 'string' && record.id.length > 0 && record.id.length <= 100
     && validBase64Url(record.iv, 12)
     && validBase64Url(record.tag, 16)
-    && typeof record.ciphertext === 'string' && record.ciphertext.length > 0 && record.ciphertext.length <= 50000
+    && typeof record.ciphertext === 'string' && record.ciphertext.length > 0 && record.ciphertext.length <= 100000
     && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt))
     && typeof record.updatedAt === 'string' && Number.isFinite(Date.parse(record.updatedAt)));
 }
@@ -826,6 +826,14 @@ function clearCredentialsVaultUnlock(token) {
   if (unlocked) unlocked.key.fill(0);
   credentialsVaultUnlocks.delete(token);
 }
+
+const credentialsVaultCleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [token, unlocked] of credentialsVaultUnlocks) {
+    if (unlocked.expiresAt <= now) clearCredentialsVaultUnlock(token);
+  }
+}, 60 * 1000);
+credentialsVaultCleanupTimer.unref();
 
 function requireCredentialsVaultUnlock(req, res, next) {
   const token = req.get('x-credentials-vault-token') || '';
