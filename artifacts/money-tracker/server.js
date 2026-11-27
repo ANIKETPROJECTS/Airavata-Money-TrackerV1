@@ -1,10 +1,13 @@
 import express from 'express';
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createECDH, createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, createWriteStream, mkdirSync, unlinkSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import multer from 'multer';
+const require = createRequire(import.meta.url);
+const webPush = require('web-push');
 
 const folder = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(folder, 'data.json');
@@ -19,6 +22,8 @@ const sessionSecret = process.env.SESSION_SECRET;
 for (const key of ['TRACKER_USER_ID', 'TRACKER_PASSWORD', 'SESSION_SECRET']) {
   if (!process.env[key]) throw new Error(`Required Replit Secret ${key} is missing.`);
 }
+const vapidKeys = deriveVapidKeys(sessionSecret);
+webPush.setVapidDetails(vapidSubject(), vapidKeys.publicKey, vapidKeys.privateKey);
 const sessionLifetimeMs = 12 * 60 * 60 * 1000;
 const sessionCookie = 'airavata_tracker_session';
 const activeSessions = new Map();
@@ -139,6 +144,23 @@ function validPeriod(body) {
 }
 
 const documentTypes = ['invoice', 'quotation', 'srs', 'other'];
+const reminderTypes = ['meeting', 'event', 'task', 'other'];
+const reminderStatuses = ['scheduled', 'completed', 'canceled'];
+const initialTaskNotes = [
+  'Bawari Banno Video to be uploaded asap and ads run',
+  'Bawari Website finalize',
+  'Gadson Take update',
+  'Sohail Google maps and other changes if any.',
+  'jiga sir project deployment is done now it is to be linked to the sub domain.',
+  'atwassup client finalization and proper setup and Website finalization',
+  'WHAMO Phase 2 if possible pitch for it.',
+  'Fishtokri New updates (To be done once confirmation comes)',
+  'Fishtokri retail start',
+  'Website development real estate',
+  'Autogamma some customers are not receiving invoices.',
+  'Real Estate website',
+  'next day order, google maps integration, video showcasing on website, this are sohail changes.'
+];
 function validDocument(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && documentTypes.includes(record.type)
@@ -158,7 +180,123 @@ function validDocument(record) {
     && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt)));
 }
 
-const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document'];
+function validTime(value) {
+  return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+function validTimeZone(value) {
+  if (typeof value !== 'string' || !value || value.length > 80) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: value }); return true; } catch { return false; }
+}
+
+function validReminder(reminder) {
+  return Boolean(reminder && typeof reminder.id === 'string' && reminder.id
+    && reminderTypes.includes(reminder.type)
+    && typeof reminder.title === 'string' && reminder.title.trim() && reminder.title.length <= 160
+    && typeof reminder.description === 'string' && reminder.description.length <= 2000
+    && validDate(reminder.date)
+    && (reminder.time === null || validTime(reminder.time))
+    && validTimeZone(reminder.timeZone)
+    && reminderStatuses.includes(reminder.status)
+    && typeof reminder.cancelReason === 'string' && reminder.cancelReason.length <= 500
+    && (reminder.status !== 'canceled' || reminder.cancelReason.trim())
+    && (reminder.completedAt === null || (typeof reminder.completedAt === 'string' && Number.isFinite(Date.parse(reminder.completedAt))))
+    && (reminder.notifiedAt === null || (typeof reminder.notifiedAt === 'string' && Number.isFinite(Date.parse(reminder.notifiedAt))))
+    && typeof reminder.createdAt === 'string' && Number.isFinite(Date.parse(reminder.createdAt))
+    && typeof reminder.updatedAt === 'string' && Number.isFinite(Date.parse(reminder.updatedAt)));
+}
+
+function validReminderNotification(notification) {
+  return Boolean(notification && typeof notification.id === 'string' && notification.id
+    && typeof notification.reminderId === 'string' && notification.reminderId
+    && typeof notification.title === 'string' && notification.title.length <= 160
+    && reminderTypes.includes(notification.type)
+    && validDate(notification.date)
+    && (notification.time === null || validTime(notification.time))
+    && typeof notification.createdAt === 'string' && Number.isFinite(Date.parse(notification.createdAt))
+    && (notification.acknowledgedAt === null || (typeof notification.acknowledgedAt === 'string' && Number.isFinite(Date.parse(notification.acknowledgedAt)))));
+}
+
+function validPushSubscription(subscription) {
+  return Boolean(subscription && typeof subscription.id === 'string' && subscription.id
+    && typeof subscription.endpoint === 'string' && subscription.endpoint.length <= 2048
+    && subscription.endpoint.startsWith('https://')
+    && subscription.keys && typeof subscription.keys.p256dh === 'string' && subscription.keys.p256dh.length <= 256
+    && typeof subscription.keys.auth === 'string' && subscription.keys.auth.length <= 256
+    && typeof subscription.createdAt === 'string' && Number.isFinite(Date.parse(subscription.createdAt)));
+}
+
+function deriveVapidKeys(secret) {
+  const curveOrder = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const digest = createHmac('sha256', secret).update('airavata-money-tracker-vapid-key-v1').digest();
+  const scalar = (BigInt(`0x${digest.toString('hex')}`) % (curveOrder - 1n)) + 1n;
+  const privateKey = Buffer.from(scalar.toString(16).padStart(64, '0'), 'hex');
+  const curve = createECDH('prime256v1');
+  curve.setPrivateKey(privateKey);
+  return {
+    publicKey: curve.getPublicKey(undefined, 'uncompressed').toString('base64url'),
+    privateKey: privateKey.toString('base64url')
+  };
+}
+
+function vapidSubject() {
+  const host = String(process.env.REPLIT_DOMAINS || process.env.REPLIT_DEV_DOMAIN || 'localhost')
+    .split(',')[0].trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  return `https://${host}`;
+}
+
+function localDateForZone(value, timeZone) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(value).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function zonedDateTimeToMs(date, time, timeZone) {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  const desired = Date.UTC(year, month - 1, day, hour, minute);
+  let guess = desired;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date(guess)).map(part => [part.type, part.value]));
+    const observed = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second));
+    const correction = desired - observed;
+    if (!correction) break;
+    guess += correction;
+  }
+  return guess;
+}
+
+function reminderFields(body) {
+  if (!body || typeof body !== 'object') return null;
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const time = body.time === '' || body.time === undefined || body.time === null ? null : body.time;
+  if (!title || title.length > 160 || description.length > 2000
+      || !reminderTypes.includes(body.type) || !validDate(body.date)
+      || (time !== null && !validTime(time)) || !validTimeZone(body.timeZone)) return null;
+  return { title, type: body.type, description, date: body.date, time, timeZone: body.timeZone };
+}
+
+function validTaskNote(note) {
+  return Boolean(note && typeof note.id === 'string' && note.id
+    && typeof note.content === 'string' && note.content.trim() && note.content.length <= 3000
+    && typeof note.createdAt === 'string' && Number.isFinite(Date.parse(note.createdAt))
+    && typeof note.updatedAt === 'string' && Number.isFinite(Date.parse(note.updatedAt)));
+}
+
+function taskNoteFields(body) {
+  if (!body || typeof body !== 'object') return null;
+  const content = typeof body.content === 'string' ? body.content.trim() : '';
+  if (!content || content.length > 3000) return null;
+  return { content };
+}
+
+const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note'];
 function validPermanentDeletion(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && permanentDeletionTypes.includes(record.recordType)
@@ -180,11 +318,24 @@ function readStore() {
   const data = JSON.parse(readFileSync(file, 'utf8'));
   // Keep current users' existing array-format file readable. It is converted
   // to the combined format on the next add/delete without losing entries.
-  const store = Array.isArray(data) ? { entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [] }
-    : { ...data, recordDeletionLog: data.recordDeletionLog || [], clients: (data.clients || []).map(normalizeClient), documents: data.documents || [] };
+  const store = Array.isArray(data) ? {
+    entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [],
+    reminders: [], notifications: [], pushSubscriptions: [], notes: []
+  } : {
+    ...data,
+    recordDeletionLog: data.recordDeletionLog || [],
+    clients: (data.clients || []).map(normalizeClient),
+    documents: data.documents || [],
+    reminders: data.reminders || [],
+    notifications: data.notifications || [],
+    pushSubscriptions: data.pushSubscriptions || [],
+    notes: data.notes || []
+  };
   if (!store || !Array.isArray(store.entries) || !Array.isArray(store.deletionLog)
       || !Array.isArray(store.recordDeletionLog)
       || !Array.isArray(store.clients) || !Array.isArray(store.documents)
+      || !Array.isArray(store.reminders) || !Array.isArray(store.notifications) || !Array.isArray(store.pushSubscriptions)
+      || !Array.isArray(store.notes)
       || store.entries.some(e => !valid(e) || typeof e.id !== 'string')
       || new Set(store.entries.map(e => e.id)).size !== store.entries.length
       || store.deletionLog.some(item => !item || typeof item.id !== 'string'
@@ -197,8 +348,16 @@ function readStore() {
       || store.recordDeletionLog.some(item => !validPermanentDeletion(item))
       || new Set(store.recordDeletionLog.map(item => item.id)).size !== store.recordDeletionLog.length
       || store.documents.some(document => !validDocument(document))
-      || new Set(store.documents.map(document => document.id)).size !== store.documents.length) {
-    throw new Error('data.json must contain valid entries, deletion history, client records, and document records.');
+      || new Set(store.documents.map(document => document.id)).size !== store.documents.length
+      || store.reminders.some(reminder => !validReminder(reminder))
+      || new Set(store.reminders.map(reminder => reminder.id)).size !== store.reminders.length
+      || store.notifications.some(notification => !validReminderNotification(notification))
+      || new Set(store.notifications.map(notification => notification.id)).size !== store.notifications.length
+      || store.pushSubscriptions.some(subscription => !validPushSubscription(subscription))
+      || new Set(store.pushSubscriptions.map(subscription => subscription.endpoint)).size !== store.pushSubscriptions.length
+      || store.notes.some(note => !validTaskNote(note))
+      || new Set(store.notes.map(note => note.id)).size !== store.notes.length) {
+    throw new Error('data.json must contain valid entries, deletion history, client records, document records, reminders, and notes.');
   }
   return store;
 }
@@ -215,6 +374,72 @@ function logPermanentDeletion(store, recordType, recordId, summary, amount = nul
     id: randomUUID(), deletedAt: new Date().toISOString(), recordType, recordId,
     summary: String(summary).slice(0, 300), amount, details: String(details).slice(0, 500)
   });
+}
+
+function notificationForReminder(reminder, createdAt = new Date().toISOString()) {
+  return {
+    id: randomUUID(), reminderId: reminder.id, title: reminder.title, type: reminder.type,
+    date: reminder.date, time: reminder.time, createdAt, acknowledgedAt: null
+  };
+}
+
+function acknowledgeReminderNotifications(store, reminderId, timestamp = new Date().toISOString()) {
+  store.notifications.forEach(notification => {
+    if (notification.reminderId === reminderId && !notification.acknowledgedAt) notification.acknowledgedAt = timestamp;
+  });
+}
+
+async function sendReminderPushes(notifications, subscriptions) {
+  if (!notifications.length || !subscriptions.length) return;
+  const staleEndpoints = new Set();
+  const payload = JSON.stringify({
+    title: 'Airavata Management Software',
+    body: notifications.length === 1 ? 'A reminder is due. Open the tracker to view it.' : `${notifications.length} reminders are due. Open the tracker to view them.`,
+    url: '/#notifications'
+  });
+  await Promise.all(notifications.flatMap(notification => subscriptions.map(async subscription => {
+    try {
+      await webPush.sendNotification(subscription, payload, { TTL: 86400, topic: notification.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) });
+    } catch (error) {
+      if (error.statusCode === 404 || error.statusCode === 410) staleEndpoints.add(subscription.endpoint);
+      else process.stderr.write(`Reminder push delivery failed (${error.statusCode || 'network error'}).\n`);
+    }
+  })));
+  if (staleEndpoints.size) {
+    const latest = readStore();
+    latest.pushSubscriptions = latest.pushSubscriptions.filter(item => !staleEndpoints.has(item.endpoint));
+    save(latest);
+  }
+}
+
+let reminderSchedulerRunning = false;
+async function dispatchTimedReminders() {
+  if (reminderSchedulerRunning) return;
+  reminderSchedulerRunning = true;
+  try {
+    const store = readStore();
+    const now = Date.now();
+    const dueNotifications = [];
+    store.reminders.forEach(reminder => {
+      if (reminder.status !== 'scheduled' || !reminder.time || reminder.notifiedAt) return;
+      if (zonedDateTimeToMs(reminder.date, reminder.time, reminder.timeZone) > now) return;
+      const notifiedAt = new Date(now).toISOString();
+      reminder.notifiedAt = notifiedAt;
+      reminder.updatedAt = notifiedAt;
+      const notification = notificationForReminder(reminder, notifiedAt);
+      store.notifications.unshift(notification);
+      dueNotifications.push(notification);
+    });
+    if (dueNotifications.length) {
+      store.notifications = store.notifications.slice(0, 500);
+      save(store);
+      await sendReminderPushes(dueNotifications, store.pushSubscriptions);
+    }
+  } catch (error) {
+    process.stderr.write(`Reminder scheduler failed: ${error.message}\n`);
+  } finally {
+    reminderSchedulerRunning = false;
+  }
 }
 
 function documentDate(value) {
@@ -431,11 +656,21 @@ function generateDocumentPdf(data, outputFile) {
 }
 
 try {
-  writeFileSync(file, '{"entries":[],"deletionLog":[],"recordDeletionLog":[],"clients":[],"documents":[]}\n', { flag: 'wx', mode: 0o600 });
+  writeFileSync(file, '{"entries":[],"deletionLog":[],"recordDeletionLog":[],"clients":[],"documents":[],"reminders":[],"notifications":[],"pushSubscriptions":[]}\n', { flag: 'wx', mode: 0o600 });
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
 }
-readStore(); // Refuse to silently overwrite a damaged file.
+const rawStore = JSON.parse(readFileSync(file, 'utf8'));
+const initializedStore = readStore(); // Refuse to silently overwrite a damaged file.
+if (Array.isArray(rawStore) || !Array.isArray(rawStore.notes)) {
+  const now = Date.now();
+  initializedStore.notes = initialTaskNotes.map((content, index) => {
+    const timestamp = new Date(now - (initialTaskNotes.length - index) * 1000).toISOString();
+    return { id: randomUUID(), content, createdAt: timestamp, updatedAt: timestamp };
+  });
+  save(initializedStore);
+}
+readStore();
 
 function constantTimeTextEqual(left, right) {
   const leftHash = createHash('sha256').update(String(left)).digest();
@@ -762,6 +997,180 @@ app.patch('/api/clients/:id/invoices/:invoiceId', (req, res) => {
   save(store);
   res.json(invoice);
 });
+
+app.use('/api/reminders', requireLogin);
+app.get('/api/reminders', (_req, res) => {
+  const reminders = readStore().reminders.slice().sort((a, b) =>
+    a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')) || a.title.localeCompare(b.title));
+  res.json(reminders);
+});
+app.post('/api/reminders', (req, res) => {
+  const fields = reminderFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Enter a title, reminder type, valid date, optional valid time, and time zone.' });
+  const store = readStore();
+  const now = new Date().toISOString();
+  const reminder = {
+    id: randomUUID(), ...fields, status: 'scheduled', cancelReason: '',
+    completedAt: null, notifiedAt: null, createdAt: now, updatedAt: now
+  };
+  store.reminders.unshift(reminder);
+  save(store);
+  res.status(201).json(reminder);
+});
+app.post('/api/reminders/trigger-date-only', (req, res) => {
+  const store = readStore();
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const triggered = [];
+  store.reminders.forEach(reminder => {
+    if (reminder.status !== 'scheduled' || reminder.time || reminder.notifiedAt) return;
+    if (reminder.date > localDateForZone(now, reminder.timeZone)) return;
+    reminder.notifiedAt = createdAt;
+    reminder.updatedAt = createdAt;
+    const notification = notificationForReminder(reminder, createdAt);
+    store.notifications.unshift(notification);
+    triggered.push(notification);
+  });
+  if (triggered.length) {
+    store.notifications = store.notifications.slice(0, 500);
+    save(store);
+  }
+  res.json(triggered);
+});
+app.put('/api/reminders/:id', (req, res) => {
+  const fields = reminderFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Enter a title, reminder type, valid date, optional valid time, and time zone.' });
+  const store = readStore();
+  const reminder = store.reminders.find(item => item.id === req.params.id);
+  if (!reminder) return res.status(404).json({ error: 'Reminder not found.' });
+  const scheduleChanged = reminder.date !== fields.date || reminder.time !== fields.time || reminder.timeZone !== fields.timeZone;
+  const reopen = req.body.reopen === true;
+  Object.assign(reminder, fields);
+  if (reopen) {
+    reminder.status = 'scheduled';
+    reminder.cancelReason = '';
+    reminder.completedAt = null;
+  }
+  if (scheduleChanged || reopen) {
+    reminder.notifiedAt = null;
+    acknowledgeReminderNotifications(store, reminder.id);
+  }
+  reminder.updatedAt = new Date().toISOString();
+  save(store);
+  res.json(reminder);
+});
+app.patch('/api/reminders/:id/status', (req, res) => {
+  const { status } = req.body || {};
+  if (!['scheduled', 'completed', 'canceled'].includes(status)) {
+    return res.status(400).json({ error: 'Choose scheduled, completed, or canceled.' });
+  }
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+  if (status === 'canceled' && (!reason || reason.length > 500)) {
+    return res.status(400).json({ error: 'A cancellation reason is required (up to 500 characters).' });
+  }
+  const store = readStore();
+  const reminder = store.reminders.find(item => item.id === req.params.id);
+  if (!reminder) return res.status(404).json({ error: 'Reminder not found.' });
+  const now = new Date().toISOString();
+  reminder.status = status;
+  reminder.cancelReason = status === 'canceled' ? reason : '';
+  reminder.completedAt = status === 'completed' ? now : null;
+  if (status === 'scheduled') reminder.notifiedAt = null;
+  if (status !== 'scheduled') acknowledgeReminderNotifications(store, reminder.id, now);
+  reminder.updatedAt = now;
+  save(store);
+  res.json(reminder);
+});
+app.delete('/api/reminders/:id', (req, res) => {
+  const store = readStore();
+  const index = store.reminders.findIndex(item => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'Reminder not found.' });
+  const [reminder] = store.reminders.splice(index, 1);
+  acknowledgeReminderNotifications(store, reminder.id);
+  logPermanentDeletion(store, 'reminder', reminder.id, reminder.title, null,
+    `${reminder.type} · ${reminder.date}${reminder.time ? ` ${reminder.time}` : ' · date only'}`);
+  save(store);
+  res.status(204).end();
+});
+
+app.use('/api/notes', requireLogin);
+app.get('/api/notes', (_req, res) => res.json(readStore().notes));
+app.post('/api/notes', (req, res) => {
+  const fields = taskNoteFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Write a note of up to 3,000 characters.' });
+  const store = readStore();
+  const now = new Date().toISOString();
+  const note = { id: randomUUID(), ...fields, createdAt: now, updatedAt: now };
+  store.notes.push(note);
+  save(store);
+  res.status(201).json(note);
+});
+app.put('/api/notes/:id', (req, res) => {
+  const fields = taskNoteFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Write a note of up to 3,000 characters.' });
+  const store = readStore();
+  const note = store.notes.find(item => item.id === req.params.id);
+  if (!note) return res.status(404).json({ error: 'Note not found.' });
+  note.content = fields.content;
+  note.updatedAt = new Date().toISOString();
+  save(store);
+  res.json(note);
+});
+app.delete('/api/notes/:id', (req, res) => {
+  const store = readStore();
+  const index = store.notes.findIndex(item => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'Note not found.' });
+  const [note] = store.notes.splice(index, 1);
+  logPermanentDeletion(store, 'note', note.id, 'Task/Notes entry', null, 'Task/Notes');
+  save(store);
+  res.status(204).end();
+});
+
+app.use('/api/notifications', requireLogin);
+app.get('/api/notifications', (_req, res) => {
+  res.json(readStore().notifications.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+});
+app.patch('/api/notifications/:id/acknowledge', (req, res) => {
+  const store = readStore();
+  const notification = store.notifications.find(item => item.id === req.params.id);
+  if (!notification) return res.status(404).json({ error: 'Notification not found.' });
+  if (!notification.acknowledgedAt) notification.acknowledgedAt = new Date().toISOString();
+  save(store);
+  res.json(notification);
+});
+
+app.use('/api/push', requireLogin);
+app.get('/api/push/public-key', (_req, res) => res.json({ publicKey: vapidKeys.publicKey }));
+app.post('/api/push/subscriptions', (req, res) => {
+  const input = req.body?.subscription;
+  if (!input || typeof input.endpoint !== 'string' || !input.keys
+      || typeof input.keys.p256dh !== 'string' || typeof input.keys.auth !== 'string') {
+    return res.status(400).json({ error: 'A valid browser push subscription is required.' });
+  }
+  const store = readStore();
+  const existing = store.pushSubscriptions.find(item => item.endpoint === input.endpoint);
+  if (!existing && store.pushSubscriptions.length >= 20) {
+    return res.status(409).json({ error: 'This tracker already has 20 registered browsers.' });
+  }
+  const subscription = {
+    id: existing?.id || randomUUID(), endpoint: input.endpoint,
+    keys: { p256dh: input.keys.p256dh, auth: input.keys.auth },
+    createdAt: existing?.createdAt || new Date().toISOString()
+  };
+  if (!validPushSubscription(subscription)) return res.status(400).json({ error: 'The browser push subscription is invalid.' });
+  if (existing) Object.assign(existing, subscription);
+  else store.pushSubscriptions.push(subscription);
+  save(store);
+  res.status(existing ? 200 : 201).json({ subscribed: true });
+});
+app.delete('/api/push/subscriptions', (req, res) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
+  const store = readStore();
+  store.pushSubscriptions = store.pushSubscriptions.filter(item => item.endpoint !== endpoint);
+  save(store);
+  res.status(204).end();
+});
+
 const pdfUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 app.use('/api/documents', requireLogin);
 app.get('/api/documents', (_req, res) => {
@@ -962,8 +1371,13 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found
 app.use(express.static(path.join(folder, 'public')));
 app.use((error, _req, res, _next) => {
   const status = error.code === 'LIMIT_FILE_SIZE' || error.status === 413 ? 413 : error.type === 'entity.parse.failed' ? 400 : 500;
-  if (status === 500) process.stderr.write(`Airavata Money Tracker: ${error.message}\n`);
+  if (status === 500) process.stderr.write(`Airavata Management Software: ${error.message}\n`);
   res.status(status).json({ error: status === 400 ? 'Invalid JSON or upload.' : status === 413 ? 'Request too large. PDF uploads are limited to 10 MB.' : 'Could not read, create, upload, or save this document. Check data.json and server logs.' });
 });
 const port = Number(process.env.PORT || 5000);
-app.listen(port, '0.0.0.0', () => process.stdout.write(`Airavata Money Tracker listening on port ${port}\n`));
+const reminderScheduler = setInterval(() => { dispatchTimedReminders(); }, 15_000);
+reminderScheduler.unref();
+app.listen(port, '0.0.0.0', () => {
+  process.stdout.write(`Airavata Management Software listening on port ${port}\n`);
+  dispatchTimedReminders();
+});

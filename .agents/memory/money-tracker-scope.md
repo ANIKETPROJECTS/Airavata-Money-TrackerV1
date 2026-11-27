@@ -13,3 +13,9 @@ For new deletions across active modules, the user chose permanent removal after 
 **Why:** The user explicitly chose permanent deletion after being shown the reversible alternative.
 
 **How to apply:** Use a confirmation dialog before active-record deletion, retain only a concise deletion summary, and keep the audit log read-only.
+
+Reminder behavior: date-only reminders alert on the next app open on or after their date. Timed reminders should use browser push when the app is closed; the custom sound loop and OK dialog only run when the tracker is open.
+
+**Why:** The user selected these reminder timing and delivery behaviors.
+
+**How to apply:** Keep the date-only trigger on app open, offer explicit browser-push enrollment for timed reminders, and do not imply custom audio can play after the page is closed.

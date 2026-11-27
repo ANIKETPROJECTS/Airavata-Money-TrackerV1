@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Airavata Money Tracker</title>
-<meta name="description" content="Airavata Money Tracker keeps deposits, expenses, and balances organized in Indian rupees.">
-<meta property="og:title" content="Airavata Money Tracker">
-<meta property="og:description" content="Keep track of deposited money, expenses and your remaining balance.">
+<title>Airavata Management Software</title>
+<meta name="description" content="Airavata Management Software brings finance, client tracking, invoices, and reminders into one workspace.">
+<meta property="og:title" content="Airavata Management Software">
+<meta property="og:description" content="Manage finance, clients, invoices, documents, and reminders in one workspace.">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/favicon.png">
 <style>
-:root{--bg:#f4f1ea;--panel:#fbf9f4;--ink:#22302b;--muted:#6b766f;--line:#e2ddd0;--green:#1f7a4d;--green-bg:#e3f1e8;--red:#b23a3a;--red-bg:#f6e3e1;--blue:#2556a6;--blue-bg:#e2eaf7;--side:#22302b}
+:root{--bg:#f4f7fb;--panel:#fff;--ink:#182230;--muted:#66758a;--line:#e1e7ef;--green:#16834a;--green-bg:#e9f7ef;--red:#d52b1e;--red-bg:#fff0ee;--blue:#1469c9;--blue-bg:#edf5ff;--yellow:#b77900;--yellow-bg:#fff6d8;--brand-red:#ed2d18;--brand-yellow:#f7cc00;--brand-green:#36b84a;--brand-blue:#137ff0;--side:#fff}
 *{box-sizing:border-box}
 body{margin:0;width:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100dvh}
 .app{display:flex;width:100%;height:100dvh;min-height:100dvh;overflow:hidden}
@@ -28,6 +29,7 @@ nav button[aria-current=page]{background:#f4f1ea;color:var(--side);font-weight:6
 nav svg{width:18px;height:18px;flex-shrink:0}
 .nav-footer .admin-button{flex:none;border-top:1px solid #ffffff20!important;border-radius:0!important;padding-top:16px!important}
 .nav-footer .logout-button{flex:none;color:#d9e0db}
+.nav-badge{margin-left:auto;min-width:20px;padding:1px 6px;border-radius:99px;background:var(--red);color:#fff;text-align:center;font-size:11px;font-weight:700}
 .login-screen{position:fixed;inset:0;z-index:20;min-height:100dvh;padding:24px;display:grid;place-items:center;overflow:auto;background:var(--bg)}
 .login-card{width:min(100%,420px);padding:32px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 48px #22302b12}
 .login-logo{display:block;width:62px;height:62px;padding:4px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;margin:0 auto 16px}
@@ -127,16 +129,52 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .document-link:hover{border-color:var(--blue);color:var(--blue)}
 .doc-filter{font:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink)}
 .source-label{color:var(--muted);font-size:12px}
+.reminder-form-grid,.reminder-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.reminder-form-grid .wide,.reminder-filter-grid .wide{grid-column:1/-1}
+.reminder-form-grid textarea{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:88px;resize:vertical}
+.reminder-form-grid select,.reminder-filter-grid select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+.reminder-hint{margin:0 0 14px;color:var(--muted);font-size:13px}
+.reminder-filter-grid{grid-template-columns:minmax(220px,2fr) repeat(4,minmax(135px,1fr)) auto;margin:10px 0 12px;padding:14px}
+.reminder-filter-grid label{font-size:12px}
+.reminder-results{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.reminder-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 10px}
+.reminder-list-heading h2{margin:0}
+.reminder-meta{color:var(--muted);font-size:12px}
+.reminder-status{display:inline-block;padding:3px 8px;border-radius:99px;font-size:12px;font-weight:650;white-space:nowrap;background:var(--blue-bg);color:var(--blue)}
+.reminder-status.completed{background:var(--green-bg);color:var(--green)}
+.reminder-status.canceled{background:var(--red-bg);color:var(--red)}
+.reminder-status.due{background:var(--red-bg);color:var(--red)}
+.reminder-status.overdue{background:#f8ead8;color:#8b4d09}
+.reminder-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:310px}
+.push-card{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 0}
+.push-card p{margin:4px 0 0}
+.push-actions{display:flex;gap:8px;flex-wrap:wrap}
+.notification-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.notification-row:last-child{border-bottom:0}
+.notification-copy{min-width:0}
+.notification-copy strong{display:block}
+.notification-copy p{margin:3px 0;color:var(--muted);font-size:13px}
+.reminder-alert{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px}
+.reminder-alert-backdrop{position:absolute;inset:0;background:#15201dd9}
+.reminder-alert-panel{position:relative;width:min(100%,460px);max-height:85vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 24px 70px #0005}
+.reminder-alert-panel h2{margin:0 0 8px;font-size:22px}
+.reminder-alert-panel p{white-space:pre-line;overflow-wrap:anywhere}
+.reminder-alert-panel .btn{min-width:100px}
+.reminder-alert-actions{display:flex;justify-content:flex-end;margin-top:20px}
 @keyframes p{50%{opacity:.45}}
 .view{animation:f .2s ease}
 @keyframes f{from{opacity:0;transform:translateY(4px)}}
 [hidden]{display:none!important}
 body:has(.modal:not([hidden])){overflow:hidden}
+body:has(.reminder-alert:not([hidden])){overflow:hidden}
 @media(max-width:1100px){
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 .client-list-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
 .client-search-label{grid-column:span 2}
+.reminder-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.reminder-filter-grid .reminder-search{grid-column:span 2}
+.reminder-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:767px){
 .app{height:auto;min-height:100dvh;overflow:visible;flex-direction:column}
@@ -156,6 +194,11 @@ form .notef,form .btn{grid-column:1/-1}
 .client-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 .client-search-label{grid-column:1/-1}
 .client-filter-reset{width:100%}
+.reminder-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.reminder-filter-grid .reminder-search{grid-column:1/-1}
+.reminder-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.push-card{align-items:flex-start;flex-direction:column}
+.notification-row{flex-direction:column}
 .grid2{grid-template-columns:1fr}
 .tablewrap{max-height:55vh}
 .pagination{flex-wrap:wrap}
@@ -166,14 +209,175 @@ form .notef,form .btn{grid-column:1/-1}
 .document-item-row{grid-template-columns:1fr 1fr}
 .document-item-row label:first-child{grid-column:1/-1}
 }
+
+/* Airavata Technologies product styling */
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{min-height:100dvh}
+nav{width:258px;background:#fff;color:var(--ink);padding:22px 16px;border-right:1px solid var(--line);box-shadow:4px 0 18px #15243a08}
+nav .brand{position:relative;align-items:flex-start;gap:12px;padding:2px 8px 22px;margin:0 0 16px;border:0;letter-spacing:0}
+nav .brand:after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--brand-red) 0 25%,var(--brand-yellow) 25% 50%,var(--brand-green) 50% 75%,var(--brand-blue) 75%)}
+nav .brand img{width:46px;height:46px;object-fit:contain;padding:3px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.brand-copy{display:grid;gap:0;line-height:1.25;padding-top:2px}
+.brand-copy strong{font-size:14px;font-weight:750;letter-spacing:-.02em}
+.brand-copy>span{font-size:13px;font-weight:650;color:#344256}
+.brand-copy small{margin-top:5px;font-size:10px;line-height:1.3;color:var(--muted)}
+.nav-links{gap:5px}
+nav button{min-height:42px;padding:10px 12px;border:1px solid transparent;border-radius:10px;color:#536174;font-size:13px;font-weight:550;transition:background .16s,border-color .16s,color .16s,transform .16s}
+nav button:hover{background:#f5f8fc;border-color:#e8eef6;transform:translateX(2px)}
+nav button[aria-current=page]{background:var(--blue-bg);color:var(--blue);border-color:#d8e8fb;box-shadow:inset 3px 0 0 var(--brand-blue);font-weight:700}
+nav button[aria-current=page] svg{color:var(--brand-blue)}
+nav svg{color:#758397}
+.nav-badge{background:var(--red);box-shadow:0 0 0 2px #fff}
+.nav-footer{gap:3px;padding-top:12px}
+.nav-footer .admin-button{border-top:1px solid var(--line)!important;color:#526075;padding-top:14px!important}
+.nav-footer .logout-button{color:#526075}
+main{padding:34px clamp(20px,4vw,52px);background:radial-gradient(ellipse at 92% 2%,#e8f2ff 0,transparent 30%),linear-gradient(180deg,#f8fafc 0,#f3f6fa 100%);scrollbar-color:#bac6d5 transparent}
+.view{max-width:1540px;margin:0 auto;animation:f .22s ease}
+h1{font-size:25px;font-weight:750;letter-spacing:-.035em;color:#172436}
+.view>h1,.view>.section-heading h1{padding-bottom:14px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+h2{font-size:16px;font-weight:700;letter-spacing:-.015em;color:#243247;margin:26px 0 11px}
+.card{background:var(--panel);border:1px solid #e4eaf2;border-radius:15px;padding:20px;box-shadow:0 5px 18px #20334a08}
+.hero{position:relative;overflow:hidden;padding:27px 30px;border-color:#d9e8fb;background:linear-gradient(115deg,#fff 58%,#f0f7ff 100%);box-shadow:0 10px 28px #1469c90d}
+.hero:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--brand-red) 0 25%,var(--brand-yellow) 25% 50%,var(--brand-green) 50% 75%,var(--brand-blue) 75%)}
+.label{color:#758397;font-size:11px;font-weight:700;letter-spacing:.08em}
+.big{font-size:clamp(36px,6vw,48px);line-height:1.2}
+.stat{font-size:22px;letter-spacing:-.02em}
+.grid2{gap:16px}
+.grid2>.card{min-height:104px;display:flex;flex-direction:column;justify-content:center}
+input,select,textarea{color:var(--ink);background:#fff;border:1px solid #d7e0eb;border-radius:9px;padding:10px 12px;transition:border-color .15s,box-shadow .15s,background .15s}
+input:hover,select:hover,textarea:hover{border-color:#b9c9dc}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand-blue);box-shadow:0 0 0 3px #137ff01c}
+input::placeholder,textarea::placeholder{color:#9aa6b5}
+select{cursor:pointer}
+textarea{line-height:1.5}
+label{color:#59687b;font-size:12px;font-weight:600;gap:6px}
+.btn,.page-button,.dialog-button,.inline-action,.del,.restore,.document-link{transition:transform .14s,box-shadow .14s,border-color .14s,background .14s,color .14s}
+.btn{font-size:13px;padding:10px 16px;border-radius:9px;box-shadow:0 3px 8px #16294212}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 14px #1629421c}
+.btn.g{background:var(--blue);color:#fff}
+.btn.g:hover:not(:disabled){background:#0d58b1}
+.btn.r{background:var(--red);color:#fff}
+.btn.r:hover:not(:disabled){background:#b82319}
+.page-button,.dialog-button{background:#fff;border-color:#dbe3ed;border-radius:9px;color:#47566a;font-size:13px}
+.page-button:hover:not(:disabled),.dialog-button:hover:not(:disabled){border-color:#a9c8ed;background:#f4f8fe;color:var(--blue)}
+.dialog-button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.dialog-button.primary:hover{background:#0d58b1;color:#fff}
+.dialog-button.danger{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{cursor:not-allowed}
+.tablewrap{border-radius:10px;scrollbar-color:#c2ccda transparent}
+table{font-size:13px}
+th,td{padding:12px 10px;border-bottom-color:#edf0f5}
+th{background:#f6f8fb;color:#738095;font-size:10px;letter-spacing:.07em}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:#f8fbff}
+td.note{color:#344256}
+.pagination{color:#718096}
+.pill,.status-pill,.reminder-status{font-weight:700}
+.pill.g{background:var(--green-bg);color:var(--green)}
+.pill.r{background:var(--red-bg);color:var(--red)}
+.status-pill{padding:4px 9px}
+.status-pill.sent{background:var(--blue-bg);color:var(--blue)}
+.status-pill.cleared{background:var(--green-bg);color:var(--green)}
+.status-pill.draft{background:#f0f2f5;color:#657286}
+.reminder-status{padding:4px 9px}
+.reminder-status.overdue{background:var(--yellow-bg);color:var(--yellow)}
+.inline-action{background:#fff;border-color:#dfe6ef;color:#4d5c70}
+.inline-action:hover{background:#f4f8fe;border-color:#a9c8ed;color:var(--blue)}
+.inline-action.danger:hover,.del:hover{background:var(--red-bg);border-color:#f2c3be;color:var(--red)}
+.restore{background:var(--blue-bg);border-color:#c8dcf5;color:var(--blue)}
+.section-heading{gap:16px}
+.section-heading .btn{flex:none}
+.client-list-controls,.reminder-filter-grid{background:#fff;border-color:#e4eaf2;box-shadow:0 4px 14px #20334a06}
+.client-list-controls input,.client-list-controls select,.reminder-filter-grid input,.reminder-filter-grid select{background:#fff}
+.client-profile{gap:22px}
+.client-stats .card{border-top:3px solid var(--brand-blue)}
+.client-stats .card:nth-child(1){border-top-color:var(--brand-green)}
+.client-stats .card:nth-child(3){border-top-color:var(--brand-red)}
+.document-card h2{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.document-items-head h3{font-size:14px;color:#344256}
+.document-link{border-radius:8px}
+.banner{border:1px solid #f2c6c0;border-radius:10px}
+.modal-backdrop{background:#142338a8;backdrop-filter:blur(3px)}
+.dialog-panel,.reminder-alert-panel{border-radius:18px;box-shadow:0 28px 90px #14233838}
+.dialog-panel:before,.reminder-alert-panel:before{content:"";display:block;height:4px;margin:-24px -24px 20px;border-radius:18px 18px 0 0;background:linear-gradient(90deg,var(--brand-red) 0 25%,var(--brand-yellow) 25% 50%,var(--brand-green) 50% 75%,var(--brand-blue) 75%)}
+.reminder-alert-panel:before{margin:-26px -26px 21px}
+.login-screen{width:100%;height:100dvh;padding:24px;background:radial-gradient(ellipse at 10% 15%,#ffe9e4 0,transparent 27%),radial-gradient(ellipse at 90% 82%,#e4f0ff 0,transparent 32%),#f4f7fb}
+.login-card{width:min(100%,460px);padding:36px;background:#fff;border:1px solid #e2e8f0;border-radius:22px;box-shadow:0 24px 72px #17243616}
+.login-logo{width:min(100%,270px);height:195px;object-fit:contain;padding:0;margin:0 auto 15px;background:#fff;border:0;border-radius:0}
+.login-card h1{font-size:24px;line-height:1.25;text-align:center}
+.login-intro{max-width:320px;margin:8px auto 24px;color:var(--muted);text-align:center}
+.login-form{gap:15px}
+.login-form .btn{margin-top:5px}
+.login-form .msg{font-weight:500}
+.reminder-hint,.log-caption{color:#718096}
+.reminder-list-heading{margin-top:24px}
+.client-history-heading{padding-top:14px;border-top:1px solid var(--line)}
+.task-note-form{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:16px}
+.task-note-form h2{margin:0}
+.task-note-form textarea{min-height:120px;resize:vertical}
+.task-note-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr) auto;gap:12px;align-items:end;margin:10px 0 16px}
+.task-note-toolbar label{font-size:12px}
+.task-note-toolbar select{font:inherit;width:100%;min-width:0}
+.task-note-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.task-note-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.task-note-card{display:flex;flex-direction:column;min-height:205px;padding:18px;border-top:3px solid var(--brand-blue)}
+.task-note-card:nth-child(4n+2){border-top-color:var(--brand-green)}
+.task-note-card:nth-child(4n+3){border-top-color:var(--brand-yellow)}
+.task-note-card:nth-child(4n){border-top-color:var(--brand-red)}
+.task-note-body{margin:0 0 16px;color:#344256;white-space:pre-wrap;overflow-wrap:anywhere}
+.task-note-meta{margin-top:auto;color:#8290a2;font-size:11px}
+.task-note-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:10px}
+::selection{background:#d9eaff;color:#14365f}
+@media(max-width:1100px){
+  nav{width:238px}
+  main{padding:28px 24px}
+}
+@media(max-width:767px){
+  .app{height:auto;min-height:100dvh;overflow:visible;flex-direction:column}
+  nav{width:100%;height:auto;max-height:40vh;position:sticky;top:0;z-index:2;padding:10px 12px 8px;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 4px 16px #20334a0b}
+  nav .brand{align-items:center;gap:9px;padding:0 4px 10px;margin:0 0 7px}
+  nav .brand:after{left:4px;right:4px;height:3px}
+  nav .brand img{width:36px;height:36px}
+  .brand-copy{line-height:1.15}
+  .brand-copy strong{font-size:13px}
+  .brand-copy>span{font-size:12px}
+  .brand-copy small{margin-top:2px;font-size:9px}
+  .nav-links{flex:none;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+  nav button{flex:1;min-width:78px;min-height:56px;justify-content:center;flex-direction:column;gap:3px;padding:7px 5px;font-size:11px}
+  nav button[aria-current=page]{box-shadow:inset 0 -3px 0 var(--brand-blue)}
+  .nav-footer{flex-direction:row;justify-content:flex-end;gap:4px;padding-top:5px}
+  .nav-footer button{align-self:auto;min-width:auto!important;flex:none!important;flex-direction:row!important;border-top:0!important;margin-top:0!important;padding:5px 9px!important}
+  .nav-footer .admin-button{border-top:0!important;padding-top:5px!important}
+  main{height:auto;min-height:58vh;overflow:visible;padding:22px 14px}
+  .view>h1,.view>.section-heading h1{font-size:22px;padding-bottom:11px;margin-bottom:16px}
+  .card{padding:16px;border-radius:13px}
+  .hero{padding:22px 20px 22px 25px}
+  .grid2{gap:10px}
+  .grid2>.card{min-height:90px}
+  .login-screen{min-height:100dvh;padding:16px}
+  .login-card{padding:25px 21px}
+  .login-logo{height:160px;width:min(100%,230px)}
+  .section-heading{align-items:center}
+  .section-heading .btn{padding:9px 12px;font-size:12px}
+  .tablewrap{max-height:55vh}
+  .task-note-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .task-note-toolbar label:first-child{grid-column:1/-1}
+  .task-note-toolbar .page-button{width:100%}
+  .task-note-grid{grid-template-columns:1fr}
+  .task-note-card{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
 <main id="login-screen" class="login-screen" hidden>
   <section class="login-card" aria-labelledby="login-title">
-    <img class="login-logo" src="/money-tracker-logo.png" alt="Airavata Money Tracker wallet logo">
-    <h1 id="login-title">Airavata Money Tracker</h1>
-    <p class="login-intro">Sign in to access your money tracker.</p>
+    <img class="login-logo" src="/airavata-technologies-logo.png" alt="Airavata Technologies logo">
+    <h1 id="login-title">Airavata Management Software</h1>
+    <p class="login-intro">One workspace for finance, clients, invoices, and reminders.</p>
     <form class="login-form" id="login-form">
       <label>User ID<input type="email" name="userId" autocomplete="username" maxlength="256" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
@@ -184,13 +388,16 @@ form .notef,form .btn{grid-column:1/-1}
 </main>
 <div class="app" id="tracker-app" hidden>
 <nav aria-label="Sections">
-  <div class="brand"><img src="/money-tracker-logo.png" alt=""><span class="brand-copy">Airavata Money Tracker<small>Shared money, in rupees</small></span></div>
+  <div class="brand"><img src="/airavata-mark.png" alt=""><span class="brand-copy"><strong>Airavata</strong><span>Management Software</span><small>We Create · Innovate · Elevate</small></span></div>
   <div class="nav-links">
   <button data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
   <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
   <button data-view="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>Expense</button>
+  <button data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>Task/Notes</button>
   <button data-view="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14h.5a4 4 0 0 1 4 4v2"/></svg>Client Tracking</button>
   <button data-view="documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Invoice Management</button>
+  <button data-view="reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6M19 5l1.5 1.5"/></svg>Reminders</button>
+  <button data-view="notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Notifications<span class="nav-badge" id="notification-badge" hidden>0</span></button>
   </div>
   <div class="nav-footer">
     <button class="logout-button" id="logout-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Sign out</button>
@@ -219,6 +426,22 @@ form .notef,form .btn{grid-column:1/-1}
 
   <section id="v-deposit" class="view" hidden></section>
   <section id="v-expense" class="view" hidden></section>
+  <section id="v-notes" class="view" hidden>
+    <div class="section-heading"><h1>Task/Notes</h1><button class="btn g" id="note-add-button" type="button">Add note</button></div>
+    <p class="msg" id="note-message" role="status" aria-live="polite"></p>
+    <form id="note-form" class="card task-note-form" hidden>
+      <h2 class="wide" id="note-form-title">Add a task or note</h2>
+      <label>Note<textarea name="content" maxlength="3000" rows="5" required placeholder="Write a task, reminder, or project note…"></textarea></label>
+      <div class="client-form-actions"><button class="page-button" id="note-cancel-edit" type="button" hidden>Cancel edit</button><button class="btn g" id="note-save" type="submit">Save note</button></div>
+    </form>
+    <div class="card task-note-toolbar" aria-label="Search and sort notes">
+      <label>Search notes<input id="notes-search" type="search" placeholder="Search task and note text…" autocomplete="off"></label>
+      <label>Sort by<select id="notes-sort"><option value="oldest">Original order</option><option value="newest">Newest first</option><option value="updated">Recently updated</option></select></label>
+      <button class="page-button" id="notes-filter-reset" type="button">Reset</button>
+      <p id="notes-result-count" class="task-note-count" aria-live="polite"></p>
+    </div>
+    <div id="notes-list" class="task-note-grid"></div>
+  </section>
   <section id="v-clients" class="view" hidden>
     <div class="section-heading"><h1>Client Tracking</h1><button class="btn g" id="client-add-button" type="button">Add client</button></div>
     <p class="msg" id="client-message" role="status" aria-live="polite"></p>
@@ -349,7 +572,60 @@ form .notef,form .btn{grid-column:1/-1}
     <div class="card" id="documents-list"></div>
   </section>
 
+  <section id="v-reminders" class="view" hidden>
+    <div class="section-heading"><h1>Reminders</h1><button class="btn g" id="reminder-add-button" type="button">Add reminder</button></div>
+    <p class="reminder-hint">Choose a date and optionally a time. Without a time, the reminder alerts the next time you open the tracker on or after that date.</p>
+    <p class="msg" id="reminder-message" role="status" aria-live="polite"></p>
+    <form id="reminder-form" class="card reminder-form-grid" hidden>
+      <h2 class="wide" id="reminder-form-title" style="margin:0">Add reminder</h2>
+      <label>Title<input name="title" maxlength="160" required placeholder="Example: Client review meeting"></label>
+      <label>Type<select name="type" required><option value="meeting">Meeting</option><option value="event">Event</option><option value="task">Task</option><option value="other">Other</option></select></label>
+      <label>Date<input name="date" type="date" required></label>
+      <label>Time (optional)<input name="time" type="time"></label>
+      <label class="wide">Details / notes<textarea name="description" maxlength="2000" placeholder="Optional details"></textarea></label>
+      <input name="timeZone" type="hidden">
+      <div class="client-form-actions"><button class="page-button" id="reminder-cancel-edit" type="button" hidden>Cancel edit</button><button class="btn g" id="reminder-save" type="submit">Save reminder</button></div>
+    </form>
+    <div class="card reminder-filter-grid" aria-label="Search, filter, and sort reminders">
+      <label class="reminder-search">Search reminders<input id="reminder-search" type="search" placeholder="Title, type, or notes…" autocomplete="off"></label>
+      <label>Status<select id="reminder-status-filter"><option value="all">All statuses</option><option value="scheduled">Scheduled</option><option value="due">Due</option><option value="overdue">Overdue</option><option value="completed">Completed</option><option value="canceled">Canceled</option></select></label>
+      <label>Type<select id="reminder-type-filter"><option value="all">All types</option><option value="meeting">Meeting</option><option value="event">Event</option><option value="task">Task</option><option value="other">Other</option></select></label>
+      <label>Sort by<select id="reminder-sort-by"><option value="dateTime">Date / time</option><option value="title">Title</option><option value="type">Type</option><option value="status">Status</option></select></label>
+      <label>Order<select id="reminder-sort-order"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label>
+      <button class="page-button" id="reminder-filter-reset" type="button">Reset</button>
+      <p class="reminder-results" id="reminder-result-count" aria-live="polite"></p>
+    </div>
+    <form id="reminder-cancel-form" class="card reminder-form-grid" hidden>
+      <h2 class="wide" id="reminder-cancel-title" style="margin:0">Cancel reminder</h2>
+      <label class="wide">Cancellation reason<textarea name="reason" maxlength="500" required placeholder="Explain why this reminder is being canceled"></textarea></label>
+      <div class="client-form-actions"><button class="page-button" id="reminder-cancel-back" type="button">Back</button><button class="btn r" type="submit">Cancel reminder</button></div>
+    </form>
+    <div class="reminder-list-heading"><h2>All reminders</h2></div>
+    <div class="card" id="reminders-list"></div>
+  </section>
+
+  <section id="v-notifications" class="view" hidden>
+    <div class="section-heading"><h1>Notifications</h1></div>
+    <div class="card push-card">
+      <div><strong>Browser notifications</strong><p class="reminder-meta">Enable these to receive timed reminder alerts while the tracker is closed. The looping sound and OK alert play when you open the tracker.</p><p id="push-status" class="client-meta" aria-live="polite">Checking notification support…</p></div>
+      <div class="push-actions"><button class="page-button" id="push-enable" type="button">Enable browser notifications</button><button class="page-button" id="push-disable" type="button" hidden>Disable on this browser</button></div>
+    </div>
+    <p class="reminder-hint">Notifications for date-only reminders appear the next time you open the tracker on or after their date.</p>
+    <div class="reminder-list-heading"><h2>Notification history</h2><label>Show<select id="notification-status-filter" class="doc-filter"><option value="all">All notifications</option><option value="pending">Needs acknowledgement</option><option value="acknowledged">Acknowledged</option></select></label></div>
+    <div class="card" id="notifications-list"></div>
+  </section>
+
 </main>
+</div>
+<audio id="reminder-alert-audio" src="/reminder-alert.mp3" preload="auto" loop></audio>
+<div id="reminder-alert-modal" class="reminder-alert" hidden>
+  <div class="reminder-alert-backdrop"></div>
+  <section class="reminder-alert-panel" role="alertdialog" aria-modal="true" aria-labelledby="reminder-alert-title" aria-describedby="reminder-alert-copy">
+    <h2 id="reminder-alert-title">Reminder</h2>
+    <p id="reminder-alert-copy"></p>
+    <p id="reminder-alert-status" class="client-meta" role="status" aria-live="polite"></p>
+    <div class="reminder-alert-actions"><button class="btn g" id="reminder-alert-ok" type="button">OK</button></div>
+  </section>
 </div>
 <div class="modal" id="app-dialog" hidden aria-hidden="true">
   <button class="modal-backdrop" type="button" aria-label="Close dialog"></button>
@@ -383,7 +659,10 @@ form .notef,form .btn{grid-column:1/-1}
 "use strict";
 var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false;
+var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
+var reminders=[],reminderNotifications=[],editingReminderId=null,reschedulingReminder=false,cancelingReminderId=null,activeReminderAlertId=null;
+var reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortOrder:"asc"};
 var editingEntryId=null,editingEntryType=null,editingPaymentId=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
 var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
@@ -424,6 +703,10 @@ $("dialog-confirm").addEventListener("click",function(){
   });
 });
 document.addEventListener("keydown",function(event){
+  if(!$("reminder-alert-modal").hidden){
+    if(event.key==="Escape"||event.key==="Tab"){event.preventDefault();$("reminder-alert-ok").focus()}
+    return;
+  }
   if($("app-dialog").hidden)return;
   if(event.key==="Escape"){event.preventDefault();closeDialog();return}
   if(event.key==="Tab"){
@@ -500,10 +783,13 @@ function load(){
     apiFetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}}),
     apiFetch("/api/clients",{credentials:"include",headers:{Accept:"application/json"}}),
     apiFetch("/api/documents",{credentials:"include",headers:{Accept:"application/json"}}),
-    apiFetch("/api/deletions",{credentials:"include",headers:{Accept:"application/json"}})
+    apiFetch("/api/deletions",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/reminders",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/notifications",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/notes",{credentials:"include",headers:{Accept:"application/json"}})
   ])
-  .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load money history ("+r.status+")");return r.json()}))})
-  .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1])||!Array.isArray(data[2])||!Array.isArray(data[3])||!Array.isArray(data[4]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];deletedRecords=data[4];loaded=true;loadError=null})
+  .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load tracker data ("+r.status+")");return r.json()}))})
+  .then(function(data){if(data.some(function(value){return !Array.isArray(value)}))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];deletedRecords=data[4];reminders=data[5];reminderNotifications=data[6];notes=data[7];loaded=true;loadError=null})
   .catch(function(e){loadError=e.message||"Could not load entries."})
   .finally(function(){loading=false;render()});
 }
@@ -686,6 +972,291 @@ function renderDocuments(){
     {h:"Source",cell:function(td,d){td.appendChild(el("span","source-label",d.source==="uploaded"?"Uploaded":"Generated"))}},
     {h:"Actions",num:true,cell:function(td,d){var view=el("a","document-link","View"),a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.href="/api/documents/"+encodeURIComponent(d.id)+"/preview";view.target="_blank";view.rel="noopener noreferrer";view.setAttribute("aria-label","View "+d.title);a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.type=remove.type="button";edit.addEventListener("click",function(){editDocument(d)});remove.addEventListener("click",function(){deleteDocument(d,remove)});td.append(view,a,edit,remove)}}
   ]);
+}
+function localTimeZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata"}catch(_){return"Asia/Kolkata"}}
+function reminderEpoch(reminder){
+  if(!reminder.time)return null;
+  var dateParts=reminder.date.split("-").map(Number),timeParts=reminder.time.split(":").map(Number);
+  var target=Date.UTC(dateParts[0],dateParts[1]-1,dateParts[2],timeParts[0],timeParts[1]),guess=target;
+  for(var attempt=0;attempt<4;attempt++){
+    var parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:reminder.timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess)).map(function(part){return[part.type,part.value]}));
+    var observed=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second)),correction=target-observed;
+    if(!correction)break;guess+=correction;
+  }
+  return guess;
+}
+function reminderIsOverdue(reminder){
+  if(reminder.status!=="scheduled"||reminder.notifiedAt)return false;
+  if(reminder.time)return reminderEpoch(reminder)<=Date.now();
+  var todayInZone=new Intl.DateTimeFormat("en-CA",{timeZone:reminder.timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  return reminder.date<todayInZone;
+}
+function reminderStatus(reminder){
+  if(reminder.status==="completed")return{label:"Completed",className:"completed"};
+  if(reminder.status==="canceled")return{label:"Canceled",className:"canceled"};
+  if(reminder.notifiedAt)return{label:"Due",className:"due"};
+  if(reminderIsOverdue(reminder))return{label:"Overdue",className:"overdue"};
+  return{label:"Scheduled",className:""};
+}
+function reminderDateLabel(reminder){return fmtDate(reminder.date)+(reminder.time?" · "+reminder.time:" · date only")}
+function renderReminders(){
+  var box=$("reminders-list"),query=reminderListState.search.trim().toLocaleLowerCase();
+  var rows=reminders.filter(function(reminder){
+    var status=reminderStatus(reminder);
+    if(reminderListState.status==="scheduled"&&(reminder.status!=="scheduled"||status.label!=="Scheduled"))return false;
+    if(reminderListState.status==="due"&&status.label!=="Due")return false;
+    if(reminderListState.status==="overdue"&&status.label!=="Overdue")return false;
+    if(reminderListState.status==="completed"&&reminder.status!=="completed")return false;
+    if(reminderListState.status==="canceled"&&reminder.status!=="canceled")return false;
+    if(reminderListState.type!=="all"&&reminder.type!==reminderListState.type)return false;
+    if(query&&![reminder.title,reminder.type,reminder.description,reminder.cancelReason].join(" ").toLocaleLowerCase().includes(query))return false;
+    return true;
+  });
+  var sortBy=reminderListState.sortBy,direction=reminderListState.sortOrder==="desc"?-1:1;
+  rows.sort(function(a,b){
+    var left,right;
+    if(sortBy==="dateTime"){left=reminderEpoch(a)||Date.parse(a.date+"T00:00:00");right=reminderEpoch(b)||Date.parse(b.date+"T00:00:00");return(left-right)*direction}
+    if(sortBy==="status"){left=reminderStatus(a).label;right=reminderStatus(b).label}
+    else{left=a[sortBy]||"";right=b[sortBy]||""}
+    return String(left).localeCompare(String(right),"en",{numeric:true,sensitivity:"base"})*direction;
+  });
+  $("reminder-result-count").textContent="Showing "+rows.length+" of "+reminders.length+" reminders";
+  if(!reminders.length)return empty(box,"No reminders yet. Add one to schedule a meeting, event, or task.");
+  if(!rows.length)return empty(box,"No reminders match your search and filters.");
+  table(box,rows,[
+    {h:"Reminder",cls:"note",cell:function(td,r){td.textContent=r.title;if(r.description)td.appendChild(el("p","reminder-meta",r.description));if(r.status==="canceled")td.appendChild(el("p","reminder-meta","Canceled: "+r.cancelReason))}},
+    {h:"Type",cell:function(td,r){td.textContent=r.type.charAt(0).toUpperCase()+r.type.slice(1)}},
+    {h:"Date / time",cell:function(td,r){td.textContent=reminderDateLabel(r);td.appendChild(el("p","reminder-meta","Time zone: "+r.timeZone))}},
+    {h:"Status",cell:function(td,r){var state=reminderStatus(r);td.appendChild(el("span","reminder-status "+state.className,state.label))}},
+    {h:"Actions",num:true,cell:function(td,r){
+      var actions=el("div","reminder-actions");
+      function action(label,handler,danger){var button=el("button","inline-action"+(danger?" danger":""),label);button.type="button";button.addEventListener("click",handler);actions.appendChild(button)}
+      action("View",function(){viewReminder(r)});
+      action("Edit",function(){editReminder(r,false)});
+      action("Reschedule",function(){editReminder(r,true)});
+      if(r.status==="scheduled"){
+        action("Complete",function(){updateReminderStatus(r,"completed")});
+        action("Cancel",function(){beginCancelReminder(r)},true);
+      }else action("Reopen",function(){updateReminderStatus(r,"scheduled")});
+      action("Delete",function(){deleteReminder(r)},true);
+      td.appendChild(actions);
+    }}
+  ]);
+}
+function viewReminder(reminder){
+  var state=reminderStatus(reminder).label;
+  openDialog("Reminder details","Title: "+reminder.title+"\nType: "+reminder.type+"\nDate: "+reminderDateLabel(reminder)+"\nStatus: "+state+"\nTime zone: "+reminder.timeZone+"\nDetails: "+(reminder.description||"—")+(reminder.cancelReason?"\nCancellation reason: "+reminder.cancelReason:""),"Close");
+}
+function resetReminderForm(){
+  editingReminderId=null;reschedulingReminder=false;
+  var form=$("reminder-form");form.reset();form.elements.date.value=today();form.elements.timeZone.value=localTimeZone();
+  $("reminder-form-title").textContent="Add reminder";$("reminder-save").textContent="Save reminder";$("reminder-cancel-edit").hidden=true;form.hidden=true;
+}
+function editReminder(reminder,reschedule){
+  var form=$("reminder-form");editingReminderId=reminder.id;reschedulingReminder=Boolean(reschedule);
+  form.elements.title.value=reminder.title;form.elements.type.value=reminder.type;form.elements.date.value=reminder.date;
+  form.elements.time.value=reminder.time||"";form.elements.description.value=reminder.description||"";form.elements.timeZone.value=reminder.timeZone;
+  $("reminder-form-title").textContent=reschedule?"Reschedule reminder":"Edit reminder";
+  $("reminder-save").textContent=reschedule?"Save new date":"Save changes";$("reminder-cancel-edit").hidden=false;form.hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"start"});
+  (reschedule?form.elements.date:form.elements.title).focus();
+}
+function saveReminder(form){
+  var body={title:form.elements.title.value.trim(),type:form.elements.type.value,date:form.elements.date.value,
+    time:form.elements.time.value||null,description:form.elements.description.value.trim(),timeZone:form.elements.timeZone.value,
+    reopen:reschedulingReminder};
+  if(!body.title||!body.date)return;
+  var editing=Boolean(editingReminderId),button=$("reminder-save");button.disabled=true;button.textContent=editing?"Saving…":"Adding…";
+  clientRequest(editing?"/api/reminders/"+encodeURIComponent(editingReminderId):"/api/reminders",{
+    method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  },"Could not save reminder.").then(function(){
+    $("reminder-message").textContent=editing?(reschedulingReminder?"Reminder rescheduled.":"Reminder updated."):"Reminder saved.";
+    $("reminder-message").className="msg ok";resetReminderForm();return load();
+  }).catch(function(error){$("reminder-message").textContent=error.message||"Could not save reminder.";$("reminder-message").className="msg err"})
+    .finally(function(){button.disabled=false;button.textContent=editingReminderId?(reschedulingReminder?"Save new date":"Save changes"):"Save reminder"});
+}
+function updateReminderStatus(reminder,status,reason){
+  var label=status==="completed"?"Mark completed":status==="scheduled"?"Reopen reminder":"Cancel reminder";
+  var prompt=status==="completed"?"Mark “"+reminder.title+"” as completed?":status==="scheduled"?"Reopen “"+reminder.title+"” as a scheduled reminder?":"Cancel “"+reminder.title+"”?";
+  openDialog(status==="completed"?"Complete reminder?":status==="scheduled"?"Reopen reminder?":"Cancel reminder?",prompt,label,function(){
+    return clientRequest("/api/reminders/"+encodeURIComponent(reminder.id)+"/status",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:status,reason:reason||""})},"Could not update reminder.")
+      .then(load);
+  },status==="canceled");
+}
+function beginCancelReminder(reminder){
+  cancelingReminderId=reminder.id;$("reminder-cancel-title").textContent="Cancel “"+reminder.title+"”";
+  var form=$("reminder-cancel-form");form.reset();form.hidden=false;form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.reason.focus();
+}
+function deleteReminder(reminder){
+  openDialog("Delete reminder permanently?","Delete “"+reminder.title+"”? Its original details cannot be restored; a short audit summary will remain.","Delete permanently",function(){
+    return clientRequest("/api/reminders/"+encodeURIComponent(reminder.id),{method:"DELETE"},"Could not delete reminder.").then(load);
+  },true);
+}
+function triggerDateOnlyReminders(){
+  return clientRequest("/api/reminders/trigger-date-only",{method:"POST"},"Could not check date-only reminders.").then(function(){return null});
+}
+function processReminderAlerts(){
+  var pending=reminderNotifications.filter(function(item){return!item.acknowledgedAt});
+  if(activeReminderAlertId&&!pending.some(function(item){return item.id===activeReminderAlertId})){
+    stopReminderAlert();
+  }
+  if(activeReminderAlertId||!pending.length)return;
+  var notification=pending[0],reminder=reminders.find(function(item){return item.id===notification.reminderId});
+  activeReminderAlertId=notification.id;
+  $("reminder-alert-title").textContent=reminder?reminder.title:notification.title||"Reminder";
+  $("reminder-alert-copy").textContent=(reminder?reminderDateLabel(reminder)+" · "+reminder.type:"A reminder is due.")+(reminder&&reminder.description?"\n"+reminder.description:"");
+  $("reminder-alert-status").textContent="";
+  $("reminder-alert-modal").hidden=false;
+  var audio=$("reminder-alert-audio");audio.loop=true;audio.currentTime=0;
+  audio.play().catch(function(){$("reminder-alert-status").textContent="The browser blocked sound playback. You can still acknowledge this reminder with OK."});
+  $("reminder-alert-ok").focus();
+}
+function stopReminderAlert(){
+  var audio=$("reminder-alert-audio");audio.pause();audio.currentTime=0;
+  $("reminder-alert-modal").hidden=true;activeReminderAlertId=null;
+}
+function acknowledgeReminderAlert(){
+  if(!activeReminderAlertId)return;
+  var id=activeReminderAlertId,button=$("reminder-alert-ok");button.disabled=true;
+  clientRequest("/api/notifications/"+encodeURIComponent(id)+"/acknowledge",{method:"PATCH"},"Could not acknowledge reminder.")
+    .then(function(updated){
+      var item=reminderNotifications.find(function(notification){return notification.id===id});
+      if(item)item.acknowledgedAt=updated.acknowledgedAt;
+      stopReminderAlert();renderNotifications();processReminderAlerts();return load();
+    })
+    .catch(function(error){$("reminder-alert-status").textContent=error.message||"Could not acknowledge reminder. The alert will keep sounding."})
+    .finally(function(){button.disabled=false});
+}
+function setReminderViewFromNotification(notification){
+  var reminder=reminders.find(function(item){return item.id===notification.reminderId});
+  if(!notification.acknowledgedAt){show("notifications");processReminderAlerts();return}
+  if(reminder){show("reminders");viewReminder(reminder)}
+  else openDialog("Reminder was deleted","This reminder was deleted, but this notification remains in history.","Close");
+}
+function renderNotifications(){
+  var box=$("notifications-list"),filter=$("notification-status-filter").value;
+  var rows=reminderNotifications.filter(function(item){return filter==="all"||(filter==="pending"&&!item.acknowledgedAt)||(filter==="acknowledged"&&item.acknowledgedAt)});
+  var pending=reminderNotifications.filter(function(item){return!item.acknowledgedAt}).length,badge=$("notification-badge");
+  badge.textContent=pending>99?"99+":String(pending);badge.hidden=!pending;
+  if(!reminderNotifications.length)return empty(box,"No notifications yet. Reminder alerts will appear here.");
+  if(!rows.length)return empty(box,"No notifications match this filter.");
+  table(box,rows,[
+    {h:"Reminder",cls:"note",cell:function(td,n){td.textContent=n.title}},
+    {h:"Scheduled for",cell:function(td,n){td.textContent=reminderDateLabel(n)}},
+    {h:"Received",cell:function(td,n){td.textContent=new Date(n.createdAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
+    {h:"Status",cell:function(td,n){td.appendChild(el("span","reminder-status "+(n.acknowledgedAt?"completed":"due"),n.acknowledgedAt?"Acknowledged":"Needs acknowledgement"))}},
+    {h:"Action",num:true,cell:function(td,n){var button=el("button","inline-action",n.acknowledgedAt?"View reminder":"Open alert");button.type="button";button.addEventListener("click",function(){setReminderViewFromNotification(n)});td.appendChild(button)}}
+  ]);
+}
+function updatePushStatus(){
+  var status=$("push-status"),enable=$("push-enable"),disable=$("push-disable");
+  if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+    status.textContent="Browser push is not supported in this browser.";enable.disabled=true;disable.hidden=true;return;
+  }
+  if(!window.isSecureContext){status.textContent="Browser push requires a secure HTTPS connection.";enable.disabled=true;disable.hidden=true;return}
+  enable.disabled=false;
+  if(Notification.permission==="denied"){status.textContent="Notifications are blocked in browser settings. Allow them there to enable reminders.";enable.disabled=true;disable.hidden=true;return}
+  navigator.serviceWorker.getRegistration("/service-worker.js").then(function(registration){
+    return registration?registration.pushManager.getSubscription():null;
+  }).then(function(subscription){
+    if(subscription){status.textContent="Browser notifications are enabled on this device.";enable.hidden=true;disable.hidden=false}
+    else{status.textContent=Notification.permission==="granted"?"Permission is allowed; browser push is not enabled yet.":"Browser push is not enabled on this device.";enable.hidden=false;disable.hidden=true}
+  }).catch(function(){status.textContent="Could not check browser notification settings.";enable.hidden=false;disable.hidden=true});
+}
+function base64UrlToBytes(value){
+  var padded=value+"=".repeat((4-value.length%4)%4),raw=atob(padded.replace(/-/g,"+").replace(/_/g,"/")),bytes=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
+function enableBrowserPush(){
+  var status=$("push-status"),button=$("push-enable");button.disabled=true;status.textContent="Enabling browser notifications…";
+  Notification.requestPermission().then(function(permission){
+    if(permission!=="granted")throw new Error("Allow notifications in your browser to enable timed reminders.");
+    return navigator.serviceWorker.register("/service-worker.js");
+  }).then(function(registration){
+    return Promise.all([registration.pushManager.getSubscription(),clientRequest("/api/push/public-key",{},"Could not load push settings.")])
+      .then(function(results){return results[0]||registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(results[1].publicKey)})});
+  }).then(function(subscription){
+    return clientRequest("/api/push/subscriptions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:subscription.toJSON()})},"Could not register browser notifications.");
+  }).then(function(){status.textContent="Browser notifications are enabled on this device.";updatePushStatus()})
+    .catch(function(error){status.textContent=error.message||"Could not enable browser notifications."})
+    .finally(function(){button.disabled=false});
+}
+function disableBrowserPush(){
+  var button=$("push-disable"),status=$("push-status");button.disabled=true;
+  navigator.serviceWorker.getRegistration("/service-worker.js").then(function(registration){return registration?registration.pushManager.getSubscription():null})
+    .then(function(subscription){
+      if(!subscription)return;
+      return clientRequest("/api/push/subscriptions",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:subscription.endpoint})},"Could not disable browser push.")
+        .then(function(){return subscription.unsubscribe()});
+    }).then(function(){status.textContent="Browser notifications are disabled on this device.";updatePushStatus()})
+    .catch(function(error){status.textContent=error.message||"Could not disable browser notifications."})
+    .finally(function(){button.disabled=false});
+}
+function noteTimestamp(value){
+  var date=new Date(value);return Number.isNaN(date.getTime())?String(value):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+}
+function renderNotes(){
+  var box=$("notes-list"),query=noteListState.search.trim().toLocaleLowerCase();
+  var originalOrder=new Map(notes.map(function(note,index){return[note.id,index]}));
+  var rows=notes.filter(function(note){return!query||note.content.toLocaleLowerCase().includes(query)});
+  rows.sort(function(a,b){
+    var difference=noteListState.sort==="updated"?Date.parse(b.updatedAt)-Date.parse(a.updatedAt)
+      :noteListState.sort==="newest"?Date.parse(b.createdAt)-Date.parse(a.createdAt)
+      :Date.parse(a.createdAt)-Date.parse(b.createdAt);
+    return difference||originalOrder.get(a.id)-originalOrder.get(b.id);
+  });
+  $("notes-result-count").textContent="Showing "+rows.length+" of "+notes.length+" notes";
+  if(!notes.length)return empty(box,"No notes yet. Add a task or note to get started.");
+  if(!rows.length)return empty(box,"No notes match your search.");
+  box.textContent="";
+  rows.forEach(function(note){
+    var card=el("article","card task-note-card"),body=el("p","task-note-body",note.content);
+    var metaText="Added "+noteTimestamp(note.createdAt);
+    if(note.updatedAt!==note.createdAt)metaText+=" · Updated "+noteTimestamp(note.updatedAt);
+    var meta=el("p","task-note-meta",metaText),actions=el("div","task-note-actions");
+    function action(label,handler,danger){
+      var button=el("button","inline-action"+(danger?" danger":""),label);
+      button.type="button";button.addEventListener("click",handler);actions.appendChild(button);
+    }
+    action("View",function(){viewNote(note)});
+    action("Edit",function(){editNote(note)});
+    action("Delete",function(){deleteNote(note)},true);
+    card.append(body,meta,actions);box.appendChild(card);
+  });
+}
+function resetNoteForm(){
+  editingNoteId=null;
+  var form=$("note-form");form.reset();form.hidden=true;
+  $("note-form-title").textContent="Add a task or note";$("note-save").textContent="Save note";$("note-cancel-edit").hidden=true;
+}
+function editNote(note){
+  editingNoteId=note.id;
+  var form=$("note-form");form.elements.content.value=note.content;form.hidden=false;
+  $("note-form-title").textContent="Edit task or note";$("note-save").textContent="Save changes";$("note-cancel-edit").hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.content.focus();
+}
+function viewNote(note){openDialog("Task/Notes",note.content,"Close")}
+function saveTaskNote(form){
+  var content=form.elements.content.value.trim();
+  if(!content)return;
+  if(content.length>3000){$("note-message").textContent="Notes must be 3,000 characters or fewer.";$("note-message").className="msg err";return}
+  var editing=Boolean(editingNoteId),button=$("note-save");
+  button.disabled=true;button.textContent=editing?"Saving…":"Adding…";
+  clientRequest(editing?"/api/notes/"+encodeURIComponent(editingNoteId):"/api/notes",{
+    method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:content})
+  },"Could not save note.")
+    .then(function(){
+      $("note-message").textContent=editing?"Note updated.":"Note added.";
+      $("note-message").className="msg ok";resetNoteForm();return load();
+    })
+    .catch(function(error){$("note-message").textContent=error.message||"Could not save note.";$("note-message").className="msg err"})
+    .finally(function(){button.disabled=false;button.textContent=editingNoteId?"Save changes":"Save note"});
+}
+function deleteNote(note){
+  openDialog("Delete this note permanently?","Delete this task or note? The text will be removed permanently; only a summary deletion record will remain.","Delete permanently",function(){
+    return clientRequest("/api/notes/"+encodeURIComponent(note.id),{method:"DELETE"},"Could not delete note.").then(load);
+  },true);
 }
 function deleteDocument(record,button){
   openDialog("Delete document permanently?","Delete “"+record.title+"” and its PDF? This cannot be undone. A short audit summary will remain.","Delete permanently",function(){
@@ -949,7 +1520,7 @@ function uploadOldInvoice(form){
 function render(){
   $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
   var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list"),$("deleted-list")];
-  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));return}
+  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Tracker data could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));loadError?empty($("reminders-list"),"Reminders could not be loaded."):skeleton($("reminders-list"));loadError?empty($("notifications-list"),"Notifications could not be loaded."):skeleton($("notifications-list"));loadError?empty($("notes-list"),"Task notes could not be loaded."):skeleton($("notes-list"));return}
   $("d-bal").textContent=money(T.bal);
   $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
   $("v-deposit").querySelector(".total").textContent=money(T.dep);
@@ -993,7 +1564,7 @@ function render(){
     var deletedPage=deletedRecords.slice((historyPages.permanentDeletions-1)*pageSize,historyPages.permanentDeletions*pageSize);
     table(recordDeletionBox,deletedPage,[
       {h:"Deleted at",cell:function(td,item){var date=new Date(item.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(item.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
-      {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document"})[item.recordType]||"Record"}},
+       {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes"})[item.recordType]||"Record"}},
       {h:"Record",cls:"note",cell:function(td,item){td.textContent=item.summary}},
       {h:"Details",cls:"note",cell:function(td,item){td.textContent=item.details||"—"}},
       {h:"Amount",num:true,cell:function(td,item){td.textContent=item.amount==null?"—":money(item.amount)}}
@@ -1002,14 +1573,20 @@ function render(){
   }
   renderClients();
   renderDocuments();
+  renderReminders();
+  renderNotifications();
+  renderNotes();
+  processReminderAlerts();
 }
 function show(v){
-  if(!["dashboard","deposit","expense","clients","documents"].includes(v))v="dashboard";
+  if(!["dashboard","deposit","expense","notes","clients","documents","reminders","notifications"].includes(v))v="dashboard";
   document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
+  if(v==="notifications")updatePushStatus();
 }
 function showLogin(message,isError){
+  stopReminderAlert();
   $("tracker-app").hidden=true;$("login-screen").hidden=false;
   $("login-message").textContent=message||"";
   $("login-message").className="msg "+(isError?"err":message?"ok":"");
@@ -1017,8 +1594,9 @@ function showLogin(message,isError){
 }
 function showTracker(){
   $("login-screen").hidden=true;$("tracker-app").hidden=false;
-  var h=location.hash.slice(1);show(["dashboard","deposit","expense","clients","documents"].indexOf(h)>=0?h:"dashboard");
-  load();
+  var h=location.hash.slice(1);show(["dashboard","deposit","expense","notes","clients","documents","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
+  triggerDateOnlyReminders().catch(function(error){$("reminder-message").textContent=error.message||"Could not check date-only reminders."; $("reminder-message").className="msg err"}).finally(function(){load()});
+  updatePushStatus();
 }
 $("login-form").addEventListener("submit",function(event){
   event.preventDefault();
@@ -1098,10 +1676,51 @@ $("document-metadata-form").elements.clientId.addEventListener("change",function
 });
 $("document-upload-form").addEventListener("submit",function(event){event.preventDefault();uploadOldInvoice(event.currentTarget)});
 $("document-filter").addEventListener("change",renderDocuments);
+$("note-add-button").addEventListener("click",function(){
+  resetNoteForm();$("note-message").textContent="";$("note-message").className="msg";
+  $("note-form").hidden=false;$("note-form").scrollIntoView({behavior:"smooth",block:"start"});$("note-form").elements.content.focus();
+});
+$("note-form").addEventListener("submit",function(event){event.preventDefault();saveTaskNote(event.currentTarget)});
+$("note-cancel-edit").addEventListener("click",resetNoteForm);
+$("notes-search").addEventListener("input",function(event){noteListState.search=event.currentTarget.value;renderNotes()});
+$("notes-sort").addEventListener("change",function(event){noteListState.sort=event.currentTarget.value;renderNotes()});
+$("notes-filter-reset").addEventListener("click",function(){
+  noteListState={search:"",sort:"oldest"};$("notes-search").value="";$("notes-sort").value="oldest";renderNotes();
+});
+$("reminder-add-button").addEventListener("click",function(){
+  resetReminderForm();$("reminder-message").textContent="";$("reminder-message").className="msg";
+  $("reminder-form").hidden=false;$("reminder-form").scrollIntoView({behavior:"smooth",block:"start"});$("reminder-form").elements.title.focus();
+});
+$("reminder-form").addEventListener("submit",function(event){event.preventDefault();saveReminder(event.currentTarget)});
+$("reminder-cancel-edit").addEventListener("click",resetReminderForm);
+$("reminder-cancel-form").addEventListener("submit",function(event){
+  event.preventDefault();
+  var reason=event.currentTarget.elements.reason.value.trim(),id=cancelingReminderId;
+  if(!id||!reason)return;
+  var button=event.currentTarget.querySelector('[type="submit"]');button.disabled=true;
+  clientRequest("/api/reminders/"+encodeURIComponent(id)+"/status",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:"canceled",reason:reason})},"Could not cancel reminder.")
+    .then(function(){$("reminder-cancel-form").hidden=true;$("reminder-cancel-form").reset();cancelingReminderId=null;$("reminder-message").textContent="Reminder canceled."; $("reminder-message").className="msg ok";return load()})
+    .catch(function(error){$("reminder-message").textContent=error.message||"Could not cancel reminder.";$("reminder-message").className="msg err"})
+    .finally(function(){button.disabled=false});
+});
+$("reminder-cancel-back").addEventListener("click",function(){$("reminder-cancel-form").hidden=true;$("reminder-cancel-form").reset();cancelingReminderId=null});
+$("reminder-search").addEventListener("input",function(event){reminderListState.search=event.currentTarget.value;renderReminders()});
+[["reminder-status-filter","status"],["reminder-type-filter","type"],["reminder-sort-by","sortBy"],["reminder-sort-order","sortOrder"]].forEach(function(pair){
+  $(pair[0]).addEventListener("change",function(event){reminderListState[pair[1]]=event.currentTarget.value;renderReminders()});
+});
+$("reminder-filter-reset").addEventListener("click",function(){
+  reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortOrder:"asc"};
+  $("reminder-search").value="";$("reminder-status-filter").value="all";$("reminder-type-filter").value="all";$("reminder-sort-by").value="dateTime";$("reminder-sort-order").value="asc";renderReminders();
+});
+$("notification-status-filter").addEventListener("change",renderNotifications);
+$("push-enable").addEventListener("click",enableBrowserPush);
+$("push-disable").addEventListener("click",disableBrowserPush);
+$("reminder-alert-ok").addEventListener("click",acknowledgeReminderAlert);
 document.querySelectorAll("nav button[data-view]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
 $("retry").addEventListener("click",function(){load()});
-window.addEventListener("focus",function(){if(!$("tracker-app").hidden)load()});
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&!$("tracker-app").hidden)load()});
+window.addEventListener("hashchange",function(){if(!$("tracker-app").hidden){show(location.hash.slice(1));load()}});
+window.addEventListener("focus",function(){if(!$("tracker-app").hidden)triggerDateOnlyReminders().then(load).catch(function(){load()})});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&!$("tracker-app").hidden)triggerDateOnlyReminders().then(load).catch(function(){load()})});
 setInterval(function(){if(!document.hidden&&!$("tracker-app").hidden)load()},15000);
 fetch("/api/auth/session",{credentials:"include",headers:{Accept:"application/json"}})
   .then(function(response){if(!response.ok)throw new Error("Could not check sign-in status.");return response.json()})

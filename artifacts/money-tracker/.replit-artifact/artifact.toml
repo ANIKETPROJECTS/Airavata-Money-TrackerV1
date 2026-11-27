@@ -1,14 +1,14 @@
 kind = "web"
 previewPath = "/"
-title = "Airavata Money Tracker"
-description = "Airavata Money Tracker organizes deposits, expenses, clients, payment periods, and private invoice, quotation, and SRS PDFs using the supplied company letterhead."
+title = "Airavata Management Software"
+description = "Airavata Management Software brings finance, client tracking, invoices, reminders, and private business documents into one workspace."
 version = "1.0.0"
 id = "artifacts/money-tracker"
 router = "path"
 
 [[services]]
 name = "web"
-paths = ["/","/api/entries","/api/auth","/api/clients","/api/documents","/api/deletions"]
+paths = ["/","/api/entries","/api/auth","/api/clients","/api/documents","/api/deletions","/api/reminders","/api/notifications","/api/push","/api/notes"]
 localPort = 23703
 
 [services.development]

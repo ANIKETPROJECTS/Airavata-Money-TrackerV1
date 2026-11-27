@@ -1,4 +1,4 @@
-# Airavata Money Tracker
+# Airavata Management Software
 
 Express and plain HTML/CSS/JS. No database or frontend build is used.
 
@@ -6,9 +6,9 @@ From this folder, run `node server.js` (or `pnpm start`). The server uses `PORT`
 
 The app has one login and no sign-up. Set `TRACKER_USER_ID`, `TRACKER_PASSWORD`, and `SESSION_SECRET` in Replit Secrets before starting the server. The server refuses to start if any are missing. Never put these values in source code. Successful sign-ins use an HttpOnly, SameSite cookie that expires after 12 hours; sessions are held in server memory and sign-out invalidates the session. Restarting the server requires signing in again.
 
-Structured records live in `data.json` beside `server.js`: money entries, legacy reversible entry deletions, summary-only permanent-deletion logs, client subscription details and payment/invoice history, and Invoice Management document metadata. Payment edits require a reason and retain before/after adjustment history. Older client and array-format money records are still read and preserved. Generated PDFs and uploaded old invoice PDFs are stored privately in the ignored `documents/` folder; the server only serves them through a signed-in download route.
+Structured records live in `data.json` beside `server.js`: money entries, legacy reversible entry deletions, summary-only permanent-deletion logs, client subscription details and payment/invoice history, Invoice Management document metadata, reminders, notifications, browser push subscriptions, and Task/Notes entries. Payment edits require a reason and retain before/after adjustment history. Older client and array-format money records are still read and preserved. Generated PDFs and uploaded old invoice PDFs are stored privately in the ignored `documents/` folder; the server only serves them through a signed-in route.
 
-Edit the starting list in `seed.js`, then run `node seed.js` **from this folder**. This deliberately replaces active money entries but retains both deletion logs, clients, and document metadata. Stop the server first if other people are using it. The example list produces ₹10,000 deposited, ₹1,500 expense and ₹8,500 remaining.
+Edit the starting list in `seed.js`, then run `node seed.js` **from this folder**. This deliberately replaces active money entries but retains both deletion logs, clients, documents, reminders, notifications, browser subscriptions, and task notes. Stop the server first if other people are using it. The example list produces ₹10,000 deposited, ₹1,500 expense and ₹8,500 remaining.
 
 API:
 - `GET /api/entries` → array in insertion order
@@ -29,8 +29,14 @@ API:
 - `GET /api/documents/:id/file` → downloads the saved PDF as an attachment
 - `PUT /api/documents/:id` → regenerate a generated PDF from its saved fields, or update uploaded-file details and optionally replace its PDF
 - `DELETE /api/documents/:id` → permanently removes a PDF and writes a summary audit record
+- `/api/reminders` → signed-in reminder list and create/update/status/delete endpoints
+- `/api/notifications` → signed-in notification history and acknowledgement
+- `/api/push` → signed-in browser push subscription and public-key endpoints
+- `/api/notes` → signed-in task-note list and create/update/delete endpoints
 
 The Dashboard displays both the older reversible ledger log and the summary-only permanent deletion log. New deletes require confirmation; their original record contents and PDFs are not retained in the audit log.
+
+Timed reminders use browser push when enabled; date-only reminders alert the next time the tracker opens on or after the date. The custom looping sound and OK dialog need the tracker page open. Push keys are derived from `SESSION_SECRET`; rotating that secret requires users to enable browser notifications again.
 
 Balances use integer paise in the browser. Running balances are calculated by entry date, then insertion order for entries on the same date, and displayed newest first.
 
