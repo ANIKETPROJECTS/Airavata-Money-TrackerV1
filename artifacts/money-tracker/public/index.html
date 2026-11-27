@@ -111,6 +111,13 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .client-stats .card{padding:16px}
 .client-history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px}
 .client-history-heading h2{margin:0}
+.client-record-tabs{display:flex;gap:8px;margin:20px 0 0;border-bottom:1px solid var(--line)}
+.client-record-tab{position:relative;margin-bottom:-1px;border:1px solid transparent;border-bottom-color:var(--line);border-radius:9px 9px 0 0;background:transparent;color:var(--muted);font:inherit;font-weight:650;padding:10px 16px;cursor:pointer}
+.client-record-tab[aria-selected=true]{background:var(--panel);border-color:var(--line);border-bottom-color:var(--panel);color:var(--blue)}
+.client-record-tab:hover:not([aria-selected=true]){background:#f6f8fb;color:var(--ink)}
+.client-record-tab:focus-visible{z-index:1}
+.client-record-panel{padding-top:2px}
+.client-history-heading .page-button{white-space:nowrap}
 .client-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .client-form-actions{display:flex;gap:8px;justify-content:flex-end;grid-column:1/-1}
 .status-pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;font-weight:650;white-space:nowrap}
@@ -205,6 +212,9 @@ form .notef,form .btn{grid-column:1/-1}
 .client-stats{grid-template-columns:1fr}
 .client-profile{flex-direction:column}
 .client-toolbar,.client-history-heading{align-items:flex-start;flex-direction:column}
+  .client-record-tabs{display:grid;grid-template-columns:1fr 1fr}
+  .client-record-tab{padding:9px 8px}
+  .client-history-heading .page-button{align-self:flex-start}
 .document-list-head{align-items:flex-start;flex-direction:column}
 .document-item-row{grid-template-columns:1fr 1fr}
 .document-item-row label:first-child{grid-column:1/-1}
@@ -567,29 +577,37 @@ td.note{color:#344256}
         <div class="card"><div class="label">Invoices</div><div class="stat b" id="client-invoice-count">—</div></div>
         <div class="card"><div class="label">Uncleared invoices</div><div class="stat r" id="client-unpaid-invoices">—</div></div>
       </div>
-      <div class="client-history-heading"><h2 id="payment-form-title">Record a payment</h2></div>
-      <form id="payment-form" class="card client-form-grid">
-        <label>Payment date<input name="date" type="date" required></label>
-        <label>Amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
-        <div class="wide"><span class="label">Months paid</span><div class="client-period-fields"><label>From month<input name="periodStart" type="month" required></label><label>Through month<input name="periodEnd" type="month" required></label></div></div>
-        <label class="wide">Note<input name="note" maxlength="300" placeholder="Optional"></label>
-        <label class="wide"><span id="payment-reason-label">Reason for difference (optional)</span><input name="reason" maxlength="500" placeholder="Explain why this payment is more or less than expected"></label>
-        <div class="client-form-actions"><button class="btn g" id="payment-save" type="submit">Add payment</button><button class="page-button" id="payment-cancel-edit" type="button" hidden>Cancel edit</button></div>
-      </form>
-      <div class="client-history-heading"><h2>Payment history</h2></div>
-      <div class="card" id="client-payments"></div>
-      <div class="client-history-heading"><h2 id="client-invoice-form-title">Record an invoice</h2></div>
-      <form id="invoice-form" class="card client-form-grid">
-        <label>Invoice date<input name="issuedOn" type="date" required></label>
-        <label>Invoice amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
-        <div class="wide"><span class="label">Months covered (Jan–Dec for a yearly invoice)</span><div class="client-period-fields"><label>From month<input name="periodStart" type="month" required></label><label>Through month<input name="periodEnd" type="month" required></label></div></div>
-        <label class="wide">Invoice reference<input name="reference" maxlength="100" placeholder="Optional invoice number or note"></label>
-        <label class="checkline"><input name="sent" type="checkbox" checked>Invoice has been sent</label>
-        <label class="checkline"><input name="cleared" type="checkbox">Invoice is cleared</label>
-        <div class="client-form-actions"><button class="btn g" id="client-invoice-save" type="submit">Add invoice</button><button class="page-button" id="client-invoice-cancel" type="button" hidden>Cancel edit</button></div>
-      </form>
-      <div class="client-history-heading"><h2>Invoice history</h2></div>
-      <div class="card" id="client-invoices"></div>
+      <div class="client-record-tabs" role="tablist" aria-label="Client payment and invoice records">
+        <button class="client-record-tab" id="client-payments-tab" type="button" role="tab" aria-selected="true" aria-controls="client-payment-panel">Payment History</button>
+        <button class="client-record-tab" id="client-invoices-tab" type="button" role="tab" aria-selected="false" aria-controls="client-invoice-panel" tabindex="-1">Invoices</button>
+      </div>
+      <section class="client-record-panel" id="client-payment-panel" role="tabpanel" aria-labelledby="client-payments-tab">
+        <div class="client-history-heading"><h2 id="payment-form-title">Record a payment</h2><button class="page-button" id="next-client-payment" type="button">Add next month</button></div>
+        <form id="payment-form" class="card client-form-grid">
+          <label>Payment date<input name="date" type="date" required></label>
+          <label>Amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+          <div class="wide"><span class="label">Months paid</span><div class="client-period-fields"><label>From month<input name="periodStart" type="month" required></label><label>Through month<input name="periodEnd" type="month" required></label></div></div>
+          <label class="wide">Note<input name="note" maxlength="300" placeholder="Optional"></label>
+          <label class="wide"><span id="payment-reason-label">Reason for difference (optional)</span><input name="reason" maxlength="500" placeholder="Explain why this payment is more or less than expected"></label>
+          <div class="client-form-actions"><button class="btn g" id="payment-save" type="submit">Add payment</button><button class="page-button" id="payment-cancel-edit" type="button" hidden>Cancel edit</button></div>
+        </form>
+        <div class="client-history-heading"><h2>Payment history</h2></div>
+        <div class="card" id="client-payments"></div>
+      </section>
+      <section class="client-record-panel" id="client-invoice-panel" role="tabpanel" aria-labelledby="client-invoices-tab" hidden>
+        <div class="client-history-heading"><h2 id="client-invoice-form-title">Record an invoice</h2><button class="page-button" id="next-client-invoice" type="button">Add next month</button></div>
+        <form id="invoice-form" class="card client-form-grid">
+          <label>Invoice date<input name="issuedOn" type="date" required></label>
+          <label>Invoice amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+          <div class="wide"><span class="label">Months covered</span><div class="client-period-fields"><label>From month<input name="periodStart" type="month" required></label><label>Through month<input name="periodEnd" type="month" required></label></div></div>
+          <label class="wide">Invoice reference<input name="reference" maxlength="100" placeholder="Optional invoice number or note"></label>
+          <label class="checkline"><input name="sent" type="checkbox" checked>Invoice has been sent</label>
+          <label class="checkline"><input name="cleared" type="checkbox">Invoice is cleared</label>
+          <div class="client-form-actions"><button class="btn g" id="client-invoice-save" type="submit">Add invoice</button><button class="page-button" id="client-invoice-cancel" type="button" hidden>Cancel edit</button></div>
+        </form>
+        <div class="client-history-heading"><h2>Invoice history</h2></div>
+        <div class="card" id="client-invoices"></div>
+      </section>
     </section>
   </section>
   <section id="v-documents" class="view" hidden>
@@ -744,7 +762,7 @@ td.note{color:#344256}
 (function(){
 "use strict";
 var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
-var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false;
+var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false,clientRecordTab="payments";
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
 var credentialListState={search:"",sort:"label"};
@@ -963,7 +981,7 @@ function renderClientList(){
     {h:"Actions",num:true,cell:function(td,c){
       var view=el("button","inline-action","View"),remove=el("button","inline-action danger","Delete");
       view.type=remove.type="button";
-      view.addEventListener("click",function(){selectedClientId=c.id;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
+      view.addEventListener("click",function(){selectedClientId=c.id;clientRecordTab="payments";historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
       remove.addEventListener("click",function(){deleteClient(c)});
       td.append(view,remove);
     }}
@@ -997,7 +1015,64 @@ function renderClients(){
   $("client-paid-total").textContent=money(paid/100);
   $("client-invoice-count").textContent=String(client.invoices.length);
   $("client-unpaid-invoices").textContent=String(client.invoices.filter(function(invoice){return !invoice.cleared}).length);
-  renderClientPayments(client);renderClientInvoices(client);
+  updateNextRecordButtons(client);renderClientPayments(client);renderClientInvoices(client);setClientRecordTab(clientRecordTab);
+}
+function setClientRecordTab(tab){
+  clientRecordTab=tab==="invoices"?"invoices":"payments";
+  var payments=clientRecordTab==="payments";
+  $("client-payments-tab").setAttribute("aria-selected",payments?"true":"false");
+  $("client-payments-tab").tabIndex=payments?0:-1;
+  $("client-invoices-tab").setAttribute("aria-selected",payments?"false":"true");
+  $("client-invoices-tab").tabIndex=payments?-1:0;
+  $("client-payment-panel").hidden=!payments;
+  $("client-invoice-panel").hidden=payments;
+}
+function monthOrdinal(value){var parts=value.split("-").map(Number);return parts[0]*12+parts[1]-1}
+function monthAt(ordinal){var year=Math.floor(ordinal/12),month=ordinal-year*12+1;return String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")}
+function monthAfter(value,count){return monthAt(monthOrdinal(value)+count)}
+function cycleMonthCount(cycle){return cycle==="yearly"?12:cycle==="quarterly"?3:1}
+function latestPeriodRecord(records,dateField){
+  return records.slice().sort(function(a,b){return b.periodEnd.localeCompare(a.periodEnd)||b[dateField].localeCompare(a[dateField])})[0]||null;
+}
+function recordPeriodMonthCount(record){return monthOrdinal(record.periodEnd)-monthOrdinal(record.periodStart)+1}
+function nextClientRecordPeriod(records,months,dateField,repeatLastDuration,startedOn){
+  var latest=latestPeriodRecord(records,dateField);
+  if(repeatLastDuration&&latest)months=recordPeriodMonthCount(latest);
+  var start=latest?monthAfter(latest.periodEnd,1):startedOn.slice(0,7);
+  if(!latest){
+    var elapsed=monthOrdinal(currentMonth())-monthOrdinal(start);
+    start=monthAfter(start,Math.max(0,Math.floor(elapsed/months))*months);
+  }
+  return{start:start,end:monthAfter(start,months-1),months:months,latest:latest};
+}
+function nextPeriodNoun(months){return months===1?"month":months===3?"quarter":months===12?"year":"period"}
+function updateNextRecordButtons(client){
+  $("next-client-payment").textContent="Add next "+nextPeriodNoun(cycleMonthCount(client.paymentCycle));
+  var lastInvoice=latestPeriodRecord(client.invoices,"issuedOn");
+  var invoiceMonths=lastInvoice?recordPeriodMonthCount(lastInvoice):cycleMonthCount(client.paymentCycle);
+  $("next-client-invoice").textContent="Add next "+nextPeriodNoun(invoiceMonths);
+}
+function addNextClientPayment(client){
+  var period=nextClientRecordPeriod(client.payments,cycleMonthCount(client.paymentCycle),"date",false,client.startedOn);
+  var amount=period.latest?Number(period.latest.amount):Number(client.expectedAmount);
+  if(!Number.isFinite(amount)||amount<=0)return openDialog("Add a payment amount first","The latest payment or expected cycle amount is zero. Add a payment manually before using the next-period shortcut.","Close");
+  var body={date:today(),amount:amount,periodStart:period.start,periodEnd:period.end,note:"",reason:""};
+  var amountSource=period.latest?"the latest recorded payment":"the client's expected amount";
+  openDialog("Add the next payment?","Record "+money(amount)+" for "+client.name+" covering "+periodLabel(period.start,period.end)+", using "+amountSource+". The note and difference reason will be blank.","Add payment",function(){
+    return clientRequest("/api/clients/"+encodeURIComponent(client.id)+"/payments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},"Could not add the next payment.")
+      .then(function(){ $("client-message").textContent="Added the next payment period."; $("client-message").className="msg ok";return refreshClientData()});
+  });
+}
+function addNextClientInvoice(client){
+  var period=nextClientRecordPeriod(client.invoices,cycleMonthCount(client.paymentCycle),"issuedOn",true,client.startedOn);
+  var amount=period.latest?Number(period.latest.amount):Number(client.expectedAmount);
+  if(!Number.isFinite(amount)||amount<=0)return openDialog("Add an invoice amount first","The latest invoice or expected cycle amount is zero. Add an invoice manually before using the next-period shortcut.","Close");
+  var body={issuedOn:today(),amount:amount,periodStart:period.start,periodEnd:period.end,reference:"",sent:false,cleared:false};
+  var amountSource=period.latest?"the latest invoice":"the client's expected amount";
+  openDialog("Add the next invoice?","Create a draft invoice record for "+client.name+" covering "+periodLabel(period.start,period.end)+" for "+money(amount)+", using "+amountSource+". It will remain marked as a draft until you mark it sent.","Add draft invoice",function(){
+    return clientRequest("/api/clients/"+encodeURIComponent(client.id)+"/invoices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},"Could not add the next invoice.")
+      .then(function(){ $("client-message").textContent="Added the next invoice period as a draft."; $("client-message").className="msg ok";return refreshClientData()});
+  });
 }
 function renderClientPayments(client){
   var box=$("client-payments"),rows=client.payments.slice().sort(function(a,b){return b.date.localeCompare(a.date)});
@@ -1627,6 +1702,7 @@ function resetClientInvoiceEditor(){
   $("client-invoice-form-title").textContent="Record an invoice";$("client-invoice-save").textContent="Add invoice";$("client-invoice-cancel").hidden=true;
 }
 function editClientInvoice(invoice){
+  setClientRecordTab("invoices");
   editingClientInvoiceId=invoice.id;
   var form=$("invoice-form");form.elements.issuedOn.value=invoice.issuedOn;form.elements.amount.value=String(invoice.amount);
   form.elements.periodStart.value=invoice.periodStart;form.elements.periodEnd.value=invoice.periodEnd;
@@ -1642,6 +1718,7 @@ function resetPaymentEditor(){
   $("payment-form-title").textContent="Record a payment";$("payment-save").textContent="Add payment";$("payment-cancel-edit").hidden=true;
 }
 function editClientPayment(payment){
+  setClientRecordTab("payments");
   editingPaymentId=payment.id;
   var form=$("payment-form");form.elements.date.value=payment.date;form.elements.amount.value=String(payment.amount);
   form.elements.periodStart.value=payment.periodStart;form.elements.periodEnd.value=payment.periodEnd;
@@ -1876,7 +1953,7 @@ $("logout-button").addEventListener("click",function(){
 });
 $("client-add-button").addEventListener("click",function(){
   resetPaymentEditor();resetClientInvoiceEditor();
-  selectedClientId=null;editingClientId=null;clientEditorOpen=true;
+  selectedClientId=null;clientRecordTab="payments";editingClientId=null;clientEditorOpen=true;
   var form=$("client-form");form.reset();form.elements.startedOn.value=today();form.elements.expectedAmount.value="0.00";
   $("client-form-title").textContent="Add client";form.querySelector('[type="submit"]').textContent="Save client";
   form.hidden=false;renderClients();form.scrollIntoView({behavior:"smooth",block:"start"});
@@ -1886,7 +1963,7 @@ $("client-cancel").addEventListener("click",function(){
   var form=$("client-form");form.hidden=true;form.reset();clientEditorOpen=false;editingClientId=null;
   $("client-form-title").textContent="Add client";form.querySelector('[type="submit"]').textContent="Save client";renderClients();
 });
-$("client-back").addEventListener("click",function(){resetPaymentEditor();resetClientInvoiceEditor();selectedClientId=null;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
+$("client-back").addEventListener("click",function(){resetPaymentEditor();resetClientInvoiceEditor();selectedClientId=null;clientRecordTab="payments";historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
 $("client-search").addEventListener("input",function(event){clientListState.search=event.currentTarget.value;renderClientList()});
 [["client-cycle-filter","cycle"],["client-payment-filter","payments"],["client-invoice-filter","invoiceStatus"],["client-sort-by","sortBy"],["client-sort-order","sortOrder"]].forEach(function(pair){
   $(pair[0]).addEventListener("change",function(event){clientListState[pair[1]]=event.currentTarget.value;renderClientList()});
@@ -1899,6 +1976,12 @@ $("client-filter-reset").addEventListener("click",function(){
 $("client-form").addEventListener("submit",function(event){event.preventDefault();saveClient(event.currentTarget)});
 $("payment-cancel-edit").addEventListener("click",resetPaymentEditor);
 $("client-invoice-cancel").addEventListener("click",resetClientInvoiceEditor);
+$("client-payments-tab").addEventListener("click",function(){setClientRecordTab("payments")});
+$("client-invoices-tab").addEventListener("click",function(){setClientRecordTab("invoices")});
+$("client-payments-tab").addEventListener("keydown",function(event){if(event.key==="ArrowRight"||event.key==="End"){event.preventDefault();setClientRecordTab("invoices");$("client-invoices-tab").focus()}});
+$("client-invoices-tab").addEventListener("keydown",function(event){if(event.key==="ArrowLeft"||event.key==="Home"){event.preventDefault();setClientRecordTab("payments");$("client-payments-tab").focus()}});
+$("next-client-payment").addEventListener("click",function(){var client=clients.find(function(item){return item.id===selectedClientId});if(client)addNextClientPayment(client)});
+$("next-client-invoice").addEventListener("click",function(){var client=clients.find(function(item){return item.id===selectedClientId});if(client)addNextClientInvoice(client)});
 $("payment-form").addEventListener("submit",function(event){
   event.preventDefault();var client=clients.find(function(item){return item.id===selectedClientId});
   if(client)saveClientPayment(event.currentTarget,client);
