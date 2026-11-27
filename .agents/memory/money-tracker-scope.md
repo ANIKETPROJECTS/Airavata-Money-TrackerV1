@@ -25,3 +25,9 @@ Credentials vault: the user chose a separate vault password managed through Repl
 **Why:** The user requested an additional password barrier for stored account, server, network, and database credentials.
 
 **How to apply:** Keep vault encryption independent from the app login; losing or changing the vault password without re-encrypting makes existing entries unrecoverable.
+
+Login sessions should last three days before expiry; keep the cookie and server-side session lifetime in sync. The separate Credentials vault still locks independently.
+
+**Why:** The user said the previous login session expired too quickly and requested roughly two to three days.
+
+**How to apply:** Preserve a three-day maximum when changing session checks or cookies, without extending the vault unlock duration.

@@ -28,7 +28,7 @@ if (Buffer.byteLength(credentialsVaultPassword) < 16) {
 }
 const vapidKeys = deriveVapidKeys(sessionSecret);
 webPush.setVapidDetails(vapidSubject(), vapidKeys.publicKey, vapidKeys.privateKey);
-const sessionLifetimeMs = 12 * 60 * 60 * 1000;
+const sessionLifetimeMs = 3 * 24 * 60 * 60 * 1000;
 const sessionCookie = 'airavata_tracker_session';
 const activeSessions = new Map();
 const loginAttempts = new Map();
