@@ -86,6 +86,41 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .banner{background:var(--red-bg);color:var(--red);padding:10px 14px;border-radius:8px;margin-bottom:16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .banner button{font:inherit;background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:3px 10px;cursor:pointer}
 .skel{height:14px;border-radius:6px;background:var(--line);margin:10px 0;animation:p 1.2s infinite ease-in-out}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.section-heading h1{margin-bottom:20px}
+.client-actions{display:flex;gap:8px;flex-wrap:wrap}
+.client-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px}
+.client-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.client-form-grid .wide{grid-column:1/-1}
+.client-form-grid select,.client-form-grid textarea{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+.client-form-grid textarea{min-height:82px;resize:vertical}
+.checkline{display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.checkline input{width:auto}
+.client-profile{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.client-profile h2{font-size:22px;margin:0 0 4px}
+.client-meta{color:var(--muted);margin:3px 0;overflow-wrap:anywhere}
+.client-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.client-stats .card{padding:16px}
+.client-history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px}
+.client-history-heading h2{margin:0}
+.client-period-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.client-form-actions{display:flex;gap:8px;justify-content:flex-end;grid-column:1/-1}
+.status-pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;font-weight:650;white-space:nowrap}
+.status-pill.sent{background:var(--blue-bg);color:var(--blue)}
+.status-pill.cleared{background:var(--green-bg);color:var(--green)}
+.status-pill.draft{background:var(--line);color:var(--muted)}
+.inline-action{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 8px;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;margin:2px}
+.inline-action.danger{color:var(--red)}
+.document-card{margin-bottom:16px}
+.document-card h2{margin:0 0 14px}
+.document-item-row{display:grid;grid-template-columns:minmax(180px,1fr) 90px 140px auto;gap:8px;align-items:end;margin:8px 0}
+.document-items-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.document-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 10px}
+.document-list-head h2{margin:0}
+.document-link{display:inline-block;text-decoration:none;font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 9px;white-space:nowrap}
+.document-link:hover{border-color:var(--blue);color:var(--blue)}
+.doc-filter{font:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.source-label{color:var(--muted);font-size:12px}
 @keyframes p{50%{opacity:.45}}
 .view{animation:f .2s ease}
 @keyframes f{from{opacity:0;transform:translateY(4px)}}
@@ -113,6 +148,12 @@ form .notef,form .btn{grid-column:1/-1}
 .grid2{grid-template-columns:1fr}
 .tablewrap{max-height:55vh}
 .pagination{flex-wrap:wrap}
+.client-stats{grid-template-columns:1fr}
+.client-profile{flex-direction:column}
+.client-toolbar,.client-history-heading{align-items:flex-start;flex-direction:column}
+.document-list-head{align-items:flex-start;flex-direction:column}
+.document-item-row{grid-template-columns:1fr 1fr}
+.document-item-row label:first-child{grid-column:1/-1}
 }
 </style>
 </head>
@@ -137,6 +178,8 @@ form .notef,form .btn{grid-column:1/-1}
   <button data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
   <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
   <button data-view="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>Expense</button>
+  <button data-view="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14h.5a4 4 0 0 1 4 4v2"/></svg>Client Tracking</button>
+  <button data-view="documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Invoice Management</button>
   </div>
   <div class="nav-footer">
     <button class="logout-button" id="logout-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Sign out</button>
@@ -162,6 +205,123 @@ form .notef,form .btn{grid-column:1/-1}
 
   <section id="v-deposit" class="view" hidden></section>
   <section id="v-expense" class="view" hidden></section>
+  <section id="v-clients" class="view" hidden>
+    <div class="section-heading"><h1>Client Tracking</h1><button class="btn g" id="client-add-button" type="button">Add client</button></div>
+    <p class="msg" id="client-message" role="status" aria-live="polite"></p>
+    <form id="client-form" class="card client-form-grid" hidden>
+      <h2 class="wide" id="client-form-title" style="margin:0">Add client</h2>
+      <label>Client name<input name="name" maxlength="120" required></label>
+      <label>Product / service<input name="productService" maxlength="180" placeholder="Optional"></label>
+      <label>Email<input name="email" type="email" maxlength="200" placeholder="Optional"></label>
+      <label>Phone<input name="phone" type="tel" maxlength="60" placeholder="Optional"></label>
+      <label>Payment cycle<select name="paymentCycle" required><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></label>
+      <label>Cycle started on<input name="startedOn" type="date" required></label>
+      <label>Subscription duration (months)<input name="durationMonths" type="number" min="1" max="120" step="1" placeholder="Optional"></label>
+      <label>Expiry date<input name="expiryDate" type="date"></label>
+      <label>Expected amount per cycle (INR)<input name="expectedAmount" inputmode="decimal" placeholder="0.00" required></label>
+      <label class="wide">Payment status from source<input name="paymentStatusNote" maxlength="300" placeholder="Optional, e.g. ₹10,000 paid · ₹20,000 pending"></label>
+      <label class="wide">Basic details / notes<textarea name="details" maxlength="1000" placeholder="Optional contact or service details"></textarea></label>
+      <div class="client-form-actions"><button class="page-button" id="client-cancel" type="button">Cancel</button><button class="btn g" type="submit">Save client</button></div>
+    </form>
+    <div id="client-overview"></div>
+    <section id="client-detail" hidden>
+      <div class="client-toolbar"><button class="page-button" id="client-back" type="button">← All clients</button></div>
+      <div class="card client-profile" id="client-profile"></div>
+      <div class="client-stats">
+        <div class="card"><div class="label">Payments recorded</div><div class="stat g" id="client-paid-total">—</div></div>
+        <div class="card"><div class="label">Invoices</div><div class="stat b" id="client-invoice-count">—</div></div>
+        <div class="card"><div class="label">Uncleared invoices</div><div class="stat r" id="client-unpaid-invoices">—</div></div>
+      </div>
+      <div class="client-history-heading"><h2 id="payment-form-title">Record a payment</h2></div>
+      <form id="payment-form" class="card client-form-grid">
+        <label>Payment date<input name="date" type="date" required></label>
+        <label>Amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+        <div class="wide"><span class="label">Months paid</span><div class="client-period-fields"><label>From month<input name="periodStart" type="month" required></label><label>Through month<input name="periodEnd" type="month" required></label></div></div>
+        <label class="wide">Note<input name="note" maxlength="300" placeholder="Optional"></label>
+        <label class="wide"><span id="payment-reason-label">Reason for difference (optional)</span><input name="reason" maxlength="500" placeholder="Explain why this payment is more or less than expected"></label>
+        <div class="client-form-actions"><button class="btn g" id="payment-save" type="submit">Add payment</button><button class="page-button" id="payment-cancel-edit" type="button" hidden>Cancel edit</button></div>
+      </form>
+      <div class="client-history-heading"><h2>Payment history</h2></div>
+      <div class="card" id="client-payments"></div>
+      <div class="client-history-heading"><h2 id="client-invoice-form-title">Record an invoice</h2></div>
+      <form id="invoice-form" class="card client-form-grid">
+        <label>Invoice date<input name="issuedOn" type="date" required></label>
+        <label>Invoice amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
+        <div class="wide"><span class="label">Months covered (Jan–Dec for a yearly invoice)</span><div class="client-period-fields"><label>From month<input name="periodStart" type="month" required></label><label>Through month<input name="periodEnd" type="month" required></label></div></div>
+        <label class="wide">Invoice reference<input name="reference" maxlength="100" placeholder="Optional invoice number or note"></label>
+        <label class="checkline"><input name="sent" type="checkbox" checked>Invoice has been sent</label>
+        <label class="checkline"><input name="cleared" type="checkbox">Invoice is cleared</label>
+        <div class="client-form-actions"><button class="btn g" id="client-invoice-save" type="submit">Add invoice</button><button class="page-button" id="client-invoice-cancel" type="button" hidden>Cancel edit</button></div>
+      </form>
+      <div class="client-history-heading"><h2>Invoice history</h2></div>
+      <div class="card" id="client-invoices"></div>
+    </section>
+  </section>
+  <section id="v-documents" class="view" hidden>
+    <div class="section-heading"><h1>Invoice Management</h1></div>
+    <p class="msg" id="document-message" role="status" aria-live="polite"></p>
+    <div class="card document-card">
+      <h2 id="document-form-heading">Generate a document</h2>
+      <form id="document-form" class="client-form-grid">
+        <label>Document type<select name="type" id="document-type"><option value="invoice">Invoice</option><option value="quotation">Quotation</option><option value="srs">SRS</option><option value="other">Other document</option></select></label>
+        <label>Document title<input name="title" maxlength="180" required placeholder="Example: Website development"></label>
+        <label>Saved client<select name="clientId" id="document-client" class="document-client-select"><option value="">Enter client manually</option></select></label>
+        <label>Client / recipient<input name="clientName" maxlength="180" placeholder="Client or organization name"></label>
+        <label>Reference / document number<input name="number" maxlength="100" placeholder="Enter your existing number, if any"></label>
+        <label>Date<input name="issueDate" type="date" required></label>
+        <label class="wide" id="document-due-wrap">Due date / quotation valid until<input name="dueDate" type="date"></label>
+        <div class="wide" id="document-financial-fields">
+          <div class="document-items-head"><h3>Line items</h3><button class="page-button" id="document-add-item" type="button">Add item</button></div>
+          <div id="document-items"></div>
+          <label>Tax rate (%)<input name="taxRate" type="number" min="0" max="100" step="0.01" placeholder="Optional; leave blank if not applicable"></label>
+          <label class="wide">Terms and payment notes<textarea name="terms" maxlength="5000" placeholder="Optional payment instructions or terms"></textarea></label>
+        </div>
+        <div class="wide" id="document-srs-fields" hidden>
+          <label>Project name<input name="projectName" maxlength="180"></label>
+          <label>Version<input name="version" maxlength="50" placeholder="Optional"></label>
+          <label class="wide">Overview<textarea name="summary" maxlength="8000"></textarea></label>
+          <label class="wide">Scope<textarea name="scope" maxlength="8000"></textarea></label>
+          <label class="wide">Requirements<textarea name="requirements" maxlength="16000"></textarea></label>
+          <label class="wide">Acceptance criteria<textarea name="acceptanceCriteria" maxlength="8000"></textarea></label>
+        </div>
+        <div class="wide" id="document-other-fields" hidden>
+          <label>Document content<textarea name="body" maxlength="30000" placeholder="Enter the content for this document"></textarea></label>
+        </div>
+        <div class="client-form-actions"><button class="btn g" id="document-generate" type="submit">Generate PDF</button><button class="page-button" id="document-cancel-edit" type="button" hidden>Cancel edit</button></div>
+      </form>
+    </div>
+    <div class="card document-card">
+      <h2>Upload an old invoice</h2>
+      <form id="document-upload-form" class="client-form-grid">
+        <label>Invoice title<input name="title" maxlength="180" required placeholder="Example: April 2026 invoice"></label>
+        <label>Saved client<select name="clientId" class="document-client-select"><option value="">Enter client manually</option></select></label>
+        <label>Client name<input name="clientName" maxlength="180" placeholder="Optional"></label>
+        <label>Invoice number<input name="number" maxlength="100" placeholder="Optional"></label>
+        <label>Invoice date<input name="issueDate" type="date"></label>
+        <label>Amount (INR)<input name="amount" inputmode="decimal" placeholder="Optional"></label>
+        <label class="wide">Note<input name="note" maxlength="1000" placeholder="Optional"></label>
+        <label class="wide">PDF file<input name="file" type="file" accept="application/pdf,.pdf" required></label>
+        <p class="label wide">PDF only, up to 10 MB. The file will be kept private behind sign-in.</p>
+        <div class="client-form-actions"><button class="btn g" id="document-upload-submit" type="submit">Upload invoice</button></div>
+      </form>
+    </div>
+    <div class="document-list-head"><h2>All documents</h2><label>Filter<select class="doc-filter" id="document-filter"><option value="all">All documents</option><option value="invoice">Invoices</option><option value="quotation">Quotations</option><option value="srs">SRS</option><option value="other">Other documents</option></select></label></div>
+    <form id="document-metadata-form" class="card client-form-grid document-card" hidden>
+      <h2 class="wide" id="document-edit-title" style="margin:0">Edit saved document</h2>
+      <label>Type<select name="type"><option value="invoice">Invoice</option><option value="quotation">Quotation</option><option value="srs">SRS</option><option value="other">Other document</option></select></label>
+      <label>Title<input name="title" maxlength="180" required></label>
+      <label>Saved client<select name="clientId" class="document-client-select"><option value="">Enter client manually</option></select></label>
+      <label>Client / recipient<input name="clientName" maxlength="180"></label>
+      <label>Number / reference<input name="number" maxlength="100"></label>
+      <label>Date<input name="issueDate" type="date"></label>
+      <label>Amount (INR)<input name="amount" inputmode="decimal"></label>
+      <label class="wide">Note<input name="note" maxlength="1000"></label>
+      <label class="wide">Replace PDF (optional)<input name="replacementFile" type="file" accept="application/pdf,.pdf"></label>
+      <p class="label wide" id="document-edit-help">Changing details does not change the saved PDF. Choose a replacement PDF to replace it.</p>
+      <div class="client-form-actions"><button class="page-button" id="document-edit-cancel" type="button">Cancel</button><button class="btn g" type="submit">Save document changes</button></div>
+    </form>
+    <div class="card" id="documents-list"></div>
+  </section>
 
 </main>
 </div>
@@ -183,6 +343,7 @@ form .notef,form .btn{grid-column:1/-1}
       <label>Date<input type="date" name="date" required></label>
       <label>Amount (INR)<input type="text" inputmode="decimal" name="amount" placeholder="0.00" autocomplete="off"></label>
       <label class="notef">Note<input type="text" name="note" maxlength="500" placeholder="Optional" autocomplete="off"></label>
+      <button class="page-button cancel-edit" type="button" hidden>Cancel edit</button>
       <button class="btn" type="submit">Add</button>
       <p class="msg" role="status" aria-live="polite"></p>
     </form>
@@ -195,7 +356,9 @@ form .notef,form .btn{grid-column:1/-1}
 (function(){
 "use strict";
 var entries=[],deletedEntries=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
-var historyPages={deposit:1,expense:1,deletions:1},pageSize=10;
+var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false;
+var editingEntryId=null,editingEntryType=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
+var historyPages={deposit:1,expense:1,deletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 function money(n){return fmt.format(n)}
 function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
@@ -252,24 +415,38 @@ $("admin-button").addEventListener("click",function(){openDialog("Admin","You ar
   var b=s.querySelector(".btn");b.classList.add(t==="deposit"?"g":"r");b.textContent=t==="deposit"?"Add deposit":"Add expense";
   s.querySelector(".total").classList.add(t==="deposit"?"g":"r");
   var f=s.querySelector("form");f.date.value=today();
+  f.querySelector(".cancel-edit").addEventListener("click",function(){resetEntryForm(t,f)});
   f.addEventListener("submit",function(ev){ev.preventDefault();submit(t,f)});
 });
 
 function setMsg(f,text,ok){var m=f.querySelector(".msg");m.textContent=text;m.className="msg "+(ok?"ok":"err")}
+function resetEntryForm(type,form){
+  if(editingEntryType===type){editingEntryId=null;editingEntryType=null}
+  form.reset();form.date.value=today();form.querySelector(".btn").textContent=type==="deposit"?"Add deposit":"Add expense";
+  form.querySelector(".cancel-edit").hidden=true;setMsg(form,"",true);
+}
+function editEntry(entry){
+  editingEntryId=entry.id;editingEntryType=entry.type;show(entry.type);
+  var form=$("v-"+entry.type).querySelector("form");
+  form.elements.date.value=entry.date;form.elements.amount.value=String(entry.amount);form.elements.note.value=entry.note;
+  form.querySelector(".btn").textContent="Save changes";form.querySelector(".cancel-edit").hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.amount.focus();load();
+}
 function submit(type,f){
   var date=f.date.value.trim(),amt=f.amount.value.trim().replace(/,/g,""),note=f.note.value.trim();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return setMsg(f,"Please choose a date.");
   if(!/^\d+(\.\d{1,2})?$/.test(amt)||!(Number(amt)>0))return setMsg(f,"Enter a positive amount with at most 2 decimal places.");
   if(note.length>500)return setMsg(f,"Note must be 500 characters or fewer.");
-  openDialog("Add "+type+"?", "Save "+money(Number(amt))+" for "+fmtDate(date)+(note?" with note: "+note:"")+"?", "Save "+type, function(){return saveEntry(type,f,date,Number(amt),note)});
+  var editing=Boolean(editingEntryId)&&editingEntryType===type;
+  openDialog(editing?"Update "+type+"?":"Add "+type+"?", (editing?"Update ":"Save ")+money(Number(amt))+" for "+fmtDate(date)+(note?" with note: "+note:"")+"?", editing?"Save changes":"Save "+type, function(){return saveEntry(type,f,date,Number(amt),note)});
 }
 function saveEntry(type,f,date,amount,note){
-  var btn=f.querySelector(".btn"),orig=btn.textContent;btn.disabled=true;btn.textContent="Saving…";setMsg(f,"",true);
-  return apiFetch("/api/entries",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:amount,note:note})})
-  .then(function(r){if(r.status!==201&&!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||j.message||"Could not save ("+r.status+")")})})
-  .then(function(){f.amount.value="";f.note.value="";historyPages[type]=1;setMsg(f,(type==="deposit"?"Deposit":"Expense")+" of "+money(amount)+" saved.",true);return load()})
+  var editing=Boolean(editingEntryId)&&editingEntryType===type,btn=f.querySelector(".btn"),orig=btn.textContent;btn.disabled=true;btn.textContent=editing?"Updating…":"Saving…";setMsg(f,"",true);
+  return apiFetch(editing?"/api/entries/"+encodeURIComponent(editingEntryId):"/api/entries",{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({type:type,date:date,amount:amount,note:note})})
+  .then(function(r){if((editing?!r.ok:r.status!==201&&!r.ok))return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||j.message||"Could not save ("+r.status+")")})})
+  .then(function(){historyPages[type]=1;if(editing)resetEntryForm(type,f);else{f.amount.value="";f.note.value=""}setMsg(f,(type==="deposit"?"Deposit":"Expense")+" of "+money(amount)+(editing?" updated.":" saved."),true);return load()})
   .catch(function(e){setMsg(f,e.message||"Could not save. Check your connection.");throw e})
-  .finally(function(){btn.disabled=false;btn.textContent=orig});
+  .finally(function(){btn.disabled=false;btn.textContent=editing&&!editingEntryId?(type==="deposit"?"Add deposit":"Add expense"):orig});
 }
 function del(id,btn,note){
   openDialog("Delete this entry?","Delete “"+note+"”? This cannot be undone.","Delete entry",function(){
@@ -293,10 +470,12 @@ function load(){
   if(loading)return Promise.resolve();loading=true;if(!loaded)render();
   return Promise.all([
     apiFetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}}),
-    apiFetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}})
+    apiFetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/clients",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/documents",{credentials:"include",headers:{Accept:"application/json"}})
   ])
   .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load money history ("+r.status+")");return r.json()}))})
-  .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];loaded=true;loadError=null})
+  .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1])||!Array.isArray(data[2])||!Array.isArray(data[3]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];loaded=true;loadError=null})
   .catch(function(e){loadError=e.message||"Could not load entries."})
   .finally(function(){loading=false;render()});
 }
@@ -322,10 +501,354 @@ function addPagination(box,type,total){
 function typePill(td,e){var d=e.type==="deposit";td.appendChild(el("span","pill "+(d?"g":"r"),d?"Deposit":"Expense"))}
 function amtCell(td,e){var d=e.type==="deposit";td.className="num "+(d?"g":"r");td.textContent=(d?"+ ":"− ")+money(Number(e.amount))}
 function ordered(){var arr=entries.map(function(e,i){return{e:e,i:i}});arr.sort(function(a,b){return a.e.date<b.e.date?-1:a.e.date>b.e.date?1:a.i-b.i});return arr}
+function currentMonth(){return today().slice(0,7)}
+function monthLabel(value){var d=new Date(value+"-01T00:00:00Z");return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}
+function periodLabel(start,end){
+  if(start===end)return monthLabel(start);
+  if(start.slice(0,4)===end.slice(0,4)&&start.slice(5)==="01"&&end.slice(5)==="12")return "Year "+start.slice(0,4);
+  return monthLabel(start)+" – "+monthLabel(end);
+}
+function cycleLabel(value){return value?value.charAt(0).toUpperCase()+value.slice(1):"—"}
+function numericAmount(value){var clean=String(value||"").trim().replace(/,/g,"");return /^\d+(\.\d{1,2})?$/.test(clean)&&Number.isFinite(Number(clean))?Number(clean):NaN}
+function setClientFormDefaults(){
+  var payment=$("payment-form"),invoice=$("invoice-form"),month=currentMonth();
+  if(!payment.elements.date.value)payment.elements.date.value=today();
+  if(!payment.elements.periodStart.value)payment.elements.periodStart.value=month;
+  if(!payment.elements.periodEnd.value)payment.elements.periodEnd.value=month;
+  if(!invoice.elements.issuedOn.value)invoice.elements.issuedOn.value=today();
+  if(!invoice.elements.periodStart.value)invoice.elements.periodStart.value=month;
+  if(!invoice.elements.periodEnd.value)invoice.elements.periodEnd.value=month;
+}
+function apiError(response,fallback){return response.json().catch(function(){return{}}).then(function(data){throw new Error(data.error||data.message||fallback+" ("+response.status+")")})}
+function updatePageButtons(type,total){
+  var pages=Math.max(1,Math.ceil(total/pageSize));historyPages[type]=Math.min(historyPages[type],pages);return historyPages[type];
+}
+function renderClients(){
+  var box=$("client-overview"),detail=$("client-detail"),client=clients.find(function(item){return item.id===selectedClientId});
+  if(selectedClientId&&!client)selectedClientId=null;
+  client=clients.find(function(item){return item.id===selectedClientId});
+  box.hidden=Boolean(client)&&!clientEditorOpen;detail.hidden=!client||clientEditorOpen;
+  if(!client){
+    if(!clients.length)return empty(box,"No clients yet. Add a client to track payment cycles and invoices.");
+    table(box,clients,[{h:"Client",cell:function(td,c){td.textContent=c.name}},{h:"Product / service",cell:function(td,c){td.textContent=c.productService||"—"}},{h:"Cycle",cell:function(td,c){td.textContent=cycleLabel(c.paymentCycle)}},{h:"Started",cell:function(td,c){td.textContent=fmtDate(c.startedOn)}},{h:"Expected",num:true,cell:function(td,c){td.textContent=money(c.expectedAmount)}},{h:"Payment status note",cell:function(td,c){td.textContent=c.paymentStatusNote||"—"}},{h:"",num:true,cell:function(td,c){var b=el("button","page-button","Open");b.type="button";b.addEventListener("click",function(){selectedClientId=c.id;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});td.appendChild(b)}}]);
+    return;
+  }
+  var profile=$("client-profile");profile.textContent="";
+  setClientFormDefaults();
+  var info=el("div"),title=el("h2","",client.name);info.appendChild(title);
+  [["Payment cycle",cycleLabel(client.paymentCycle)+" · since "+fmtDate(client.startedOn)],
+   ["Expected per cycle",money(client.expectedAmount)],
+   ["Product / service",client.productService||"—"],
+   ["Subscription duration",client.durationMonths?client.durationMonths+" months":"—"],
+   ["Expiry date",client.expiryDate?fmtDate(client.expiryDate):"—"],
+   ["Payment status note",client.paymentStatusNote||"—"],
+   ["Email",client.email||"—"],["Phone",client.phone||"—"],["Details",client.details||"—"]].forEach(function(row){var p=el("p","client-meta",row[0]+": "+row[1]);info.appendChild(p)});
+  var actions=el("div","client-actions"),edit=el("button","page-button","Edit client"),remove=el("button","del","Delete client");
+  edit.type=remove.type="button";
+  edit.addEventListener("click",function(){editClient(client)});
+  remove.addEventListener("click",function(){deleteClient(client)});
+  actions.append(edit,remove);profile.append(info,actions);
+  var paid=client.payments.reduce(function(total,payment){return total+cents(payment.amount)},0);
+  $("client-paid-total").textContent=money(paid/100);
+  $("client-invoice-count").textContent=String(client.invoices.length);
+  $("client-unpaid-invoices").textContent=String(client.invoices.filter(function(invoice){return !invoice.cleared}).length);
+  renderClientPayments(client);renderClientInvoices(client);
+}
+function renderClientPayments(client){
+  var box=$("client-payments"),rows=client.payments.slice().sort(function(a,b){return b.date.localeCompare(a.date)});
+  if(!rows.length)return empty(box,"No payments recorded for this client yet.");
+  var page=updatePageButtons("clientPayments",rows.length),shown=rows.slice((page-1)*pageSize,page*pageSize);
+  table(box,shown,[
+    {h:"Paid on",cell:function(td,p){td.textContent=fmtDate(p.date)}},
+    {h:"Months paid",cell:function(td,p){td.className="client-period";td.textContent=periodLabel(p.periodStart,p.periodEnd)}},
+    {h:"Note",cls:"note",cell:function(td,p){td.textContent=p.note||"—"}},
+    {h:"Reason for difference",cls:"note",cell:function(td,p){td.textContent=p.reason||"—"}},
+    {h:"Amount",num:true,cell:function(td,p){td.className="num g";td.textContent=money(p.amount)}},
+    {h:"Actions",num:true,cell:function(td,p){
+      var edit=el("button","inline-action","Edit");edit.type="button";edit.addEventListener("click",function(){editClientPayment(p)});
+      td.appendChild(edit);
+      if(p.adjustments&&p.adjustments.length){var changes=el("button","inline-action","Changes");changes.type="button";changes.addEventListener("click",function(){showPaymentChanges(p)});td.appendChild(changes)}
+    }}
+  ]);
+  addPagination(box,"clientPayments",rows.length);
+}
+function renderClientInvoices(client){
+  var box=$("client-invoices"),rows=client.invoices.slice().sort(function(a,b){return b.issuedOn.localeCompare(a.issuedOn)});
+  if(!rows.length)return empty(box,"No invoices recorded for this client yet.");
+  var page=updatePageButtons("clientInvoices",rows.length),shown=rows.slice((page-1)*pageSize,page*pageSize);
+  table(box,shown,[
+    {h:"Invoice date",cell:function(td,i){td.textContent=fmtDate(i.issuedOn)}},
+    {h:"Months invoiced",cell:function(td,i){td.className="client-period";td.textContent=periodLabel(i.periodStart,i.periodEnd)}},
+    {h:"Reference",cls:"note",cell:function(td,i){td.textContent=i.reference||"—"}},
+    {h:"Amount",num:true,cell:function(td,i){td.textContent=money(i.amount)}},
+    {h:"Status",cell:function(td,i){var label=i.cleared?"Cleared":i.sent?"Sent":"Draft";td.appendChild(el("span","status-pill "+(i.cleared?"cleared":i.sent?"sent":"draft"),label));if(i.clearedAt)td.appendChild(el("small","client-meta"," "+fmtDate(i.clearedAt)))}},
+    {h:"Actions",num:true,cell:function(td,i){
+      var edit=el("button","inline-action","Edit"),action=i.cleared?"Undo cleared":i.sent?"Mark cleared":"Mark sent",button=el("button","inline-action",action);edit.type=button.type="button";
+      edit.addEventListener("click",function(){editClientInvoice(i)});
+      button.addEventListener("click",function(){updateInvoice(client,i,button)});td.append(edit,button);
+    }}
+  ]);
+  addPagination(box,"clientInvoices",rows.length);
+}
+function documentTypeLabel(type){return({invoice:"Invoice",quotation:"Quotation",srs:"SRS",other:"Other"})[type]||"Document"}
+function fillDocumentClientOptions(){
+  document.querySelectorAll(".document-client-select").forEach(function(select){
+    var value=select.value;select.textContent="";
+    var manual=el("option","","Enter client manually");manual.value="";select.appendChild(manual);
+    clients.forEach(function(client){var option=el("option","",client.name);option.value=client.id;select.appendChild(option)});
+    select.value=clients.some(function(client){return client.id===value})?value:"";
+  });
+}
+function renderDocuments(){
+  fillDocumentClientOptions();
+  var box=$("documents-list"),filter=$("document-filter").value;
+  var rows=documents.filter(function(item){return filter==="all"||item.type===filter});
+  if(!rows.length)return empty(box,documents.length?"No documents match this filter.":"No documents yet. Generate a PDF or upload an old invoice.");
+  table(box,rows,[{h:"Type",cell:function(td,d){td.appendChild(el("span","pill "+(d.type==="invoice"?"g":d.type==="quotation"?"b":""),documentTypeLabel(d.type)));if(d.demo)td.appendChild(el("span","source-label"," · SAMPLE"))}},
+    {h:"Title / reference",cls:"note",cell:function(td,d){td.textContent=d.title+(d.number?" · "+d.number:"")}},
+    {h:"Client",cell:function(td,d){td.textContent=d.clientName||"—"}},
+    {h:"Date",cell:function(td,d){td.textContent=d.issueDate?fmtDate(d.issueDate):fmtDate(d.createdAt.slice(0,10))}},
+    {h:"Amount",num:true,cell:function(td,d){td.textContent=d.amount==null?"—":money(d.amount)}},
+    {h:"Source",cell:function(td,d){td.appendChild(el("span","source-label",d.source==="uploaded"?"Uploaded":"Generated"))}},
+    {h:"Actions",num:true,cell:function(td,d){var a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit");a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.type="button";edit.addEventListener("click",function(){editDocument(d)});td.append(a,edit)}}
+  ]);
+}
+function resetDocumentForm(){
+  editingDocumentId=null;
+  var form=$("document-form");form.reset();form.elements.issueDate.value=today();
+  $("document-items").textContent="";addDocumentItem();syncDocumentForm();
+  $("document-form-heading").textContent="Generate a document";$("document-generate").textContent="Generate PDF";$("document-cancel-edit").hidden=true;
+}
+function resetDocumentMetadataForm(){
+  metadataDocumentId=null;$("document-metadata-form").reset();$("document-metadata-form").hidden=true;
+}
+function editDocument(record){
+  resetDocumentForm();resetDocumentMetadataForm();
+  if(record.source==="generated"&&record.sourceData){
+    editingDocumentId=record.id;
+    var form=$("document-form"),data=record.sourceData;
+    form.elements.type.value=data.type;form.elements.title.value=data.title;form.elements.clientId.value=data.clientId||"";
+    form.elements.clientName.value=data.clientName||record.clientName||"";form.elements.number.value=data.number||record.number||"";
+    form.elements.issueDate.value=data.issueDate||record.issueDate||today();form.elements.dueDate.value=data.dueDate||"";
+    $("document-items").textContent="";
+    if(data.type==="invoice"||data.type==="quotation"){
+      (data.items||[]).forEach(function(item){addDocumentItem(item.description,item.quantity,item.rate)});
+      if(!data.items||!data.items.length)addDocumentItem();
+      form.elements.taxRate.value=data.taxRate==null?"":String(data.taxRate);form.elements.terms.value=data.terms||"";
+    }else if(data.type==="srs"){
+      $("document-items").textContent="";addDocumentItem();
+      form.elements.projectName.value=data.projectName||"";form.elements.version.value=data.version||"";
+      form.elements.summary.value=data.summary||"";form.elements.scope.value=data.scope||"";
+      form.elements.requirements.value=data.requirements||"";form.elements.acceptanceCriteria.value=data.acceptanceCriteria||"";
+    }else{
+      $("document-items").textContent="";addDocumentItem();form.elements.body.value=data.body||"";
+    }
+    syncDocumentForm();$("document-form-heading").textContent="Edit generated document";
+    $("document-generate").textContent="Save document changes";$("document-cancel-edit").hidden=false;
+    form.scrollIntoView({behavior:"smooth",block:"start"});
+    return;
+  }
+  metadataDocumentId=record.id;
+  var meta=$("document-metadata-form");meta.hidden=false;
+  meta.elements.type.value=record.type;meta.elements.title.value=record.title;meta.elements.clientId.value=record.clientId||"";
+  meta.elements.clientName.value=record.clientName||"";meta.elements.number.value=record.number||"";
+  meta.elements.issueDate.value=record.issueDate||"";meta.elements.amount.value=record.amount==null?"":String(record.amount);
+  meta.elements.note.value=record.note||"";
+  $("document-edit-title").textContent=record.source==="uploaded"?"Edit uploaded invoice details":"Edit saved document details";
+  $("document-edit-help").textContent=record.source==="uploaded"
+    ?"Changes update the saved details. The original PDF stays unchanged unless you choose a replacement."
+    :"This older PDF has no saved generation fields. Details can be updated, but its PDF content changes only if you choose a replacement.";
+  meta.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function clientRequest(url,options,fallback){
+  options=options||{};options.credentials="include";
+  return apiFetch(url,options).then(function(response){if(!response.ok)return apiError(response,fallback);return response.status===204?null:response.json()});
+}
+function refreshClientData(){return load()}
+function editClient(client){
+  resetPaymentEditor();resetClientInvoiceEditor();
+  var form=$("client-form");editingClientId=client.id;clientEditorOpen=true;form.reset();form.elements.name.value=client.name;form.elements.email.value=client.email;
+  form.elements.phone.value=client.phone;form.elements.details.value=client.details;form.elements.paymentCycle.value=client.paymentCycle;
+  form.elements.productService.value=client.productService||"";form.elements.durationMonths.value=client.durationMonths||"";
+  form.elements.expiryDate.value=client.expiryDate||"";form.elements.paymentStatusNote.value=client.paymentStatusNote||"";
+  form.elements.startedOn.value=client.startedOn;form.elements.expectedAmount.value=String(client.expectedAmount);
+  $("client-form-title").textContent="Edit client";form.querySelector('[type="submit"]').textContent="Save changes";
+  form.hidden=false;$("client-detail").hidden=true;form.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function deleteClient(client){
+  if(client.payments.length||client.invoices.length)return openDialog("Client history is protected","This client already has payment or invoice records, so the client cannot be deleted. This keeps the history available.","Got it");
+  openDialog("Delete this client?","Delete "+client.name+"? This client has no payment or invoice history.","Delete client",function(){
+    return clientRequest("/api/clients/"+encodeURIComponent(client.id),{method:"DELETE"},"Could not delete client.")
+      .then(function(){selectedClientId=null;return refreshClientData()});
+  },true);
+}
+function updateInvoice(client,invoice,button){
+  var next=invoice.cleared?{cleared:false}:invoice.sent?{cleared:true}:{sent:true};
+  var label=invoice.cleared?"undo the cleared status":invoice.sent?"mark this invoice as cleared":"mark this invoice as sent";
+  openDialog("Update invoice status?","For "+client.name+", "+label+" for "+periodLabel(invoice.periodStart,invoice.periodEnd)+"?","Update status",function(){
+    button.disabled=true;
+    return clientRequest("/api/clients/"+encodeURIComponent(client.id)+"/invoices/"+encodeURIComponent(invoice.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)},"Could not update invoice.")
+      .then(refreshClientData).catch(function(error){button.disabled=false;throw error});
+  });
+}
+function resetClientInvoiceEditor(){
+  editingClientInvoiceId=null;
+  var form=$("invoice-form");form.reset();form.elements.issuedOn.value=today();
+  form.elements.periodStart.value=currentMonth();form.elements.periodEnd.value=currentMonth();form.elements.sent.checked=true;
+  $("client-invoice-form-title").textContent="Record an invoice";$("client-invoice-save").textContent="Add invoice";$("client-invoice-cancel").hidden=true;
+}
+function editClientInvoice(invoice){
+  editingClientInvoiceId=invoice.id;
+  var form=$("invoice-form");form.elements.issuedOn.value=invoice.issuedOn;form.elements.amount.value=String(invoice.amount);
+  form.elements.periodStart.value=invoice.periodStart;form.elements.periodEnd.value=invoice.periodEnd;
+  form.elements.reference.value=invoice.reference||"";form.elements.sent.checked=invoice.sent;form.elements.cleared.checked=invoice.cleared;
+  $("client-invoice-form-title").textContent="Edit invoice record";$("client-invoice-save").textContent="Save invoice changes";$("client-invoice-cancel").hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.amount.focus();
+}
+function resetPaymentEditor(){
+  editingPaymentId=null;
+  var form=$("payment-form");form.reset();
+  form.elements.date.value=today();form.elements.periodStart.value=currentMonth();form.elements.periodEnd.value=currentMonth();
+  form.elements.reason.required=false;$("payment-reason-label").textContent="Reason for difference (optional)";
+  $("payment-form-title").textContent="Record a payment";$("payment-save").textContent="Add payment";$("payment-cancel-edit").hidden=true;
+}
+function editClientPayment(payment){
+  editingPaymentId=payment.id;
+  var form=$("payment-form");form.elements.date.value=payment.date;form.elements.amount.value=String(payment.amount);
+  form.elements.periodStart.value=payment.periodStart;form.elements.periodEnd.value=payment.periodEnd;
+  form.elements.note.value=payment.note||"";form.elements.reason.value="";
+  form.elements.reason.required=true;$("payment-reason-label").textContent="Reason for this change (required)";
+  $("payment-form-title").textContent="Edit payment";$("payment-save").textContent="Save payment change";$("payment-cancel-edit").hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.amount.focus();
+}
+function showPaymentChanges(payment){
+  var message=payment.adjustments.slice().map(function(change){
+    var changed=new Date(change.changedAt),stamp=Number.isNaN(changed.getTime())?String(change.changedAt):changed.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+    return stamp+": "+money(change.amountBefore)+" → "+money(change.amountAfter)+" ("+periodLabel(change.periodStartBefore,change.periodEndBefore)+" → "+periodLabel(change.periodStartAfter,change.periodEndAfter)+"). Reason: "+change.reason;
+  }).join("\n");
+  openDialog("Payment adjustment history",message,"Got it");
+}
+function saveClient(form){
+  var durationValue=form.elements.durationMonths.value.trim();
+  var data={name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),phone:form.elements.phone.value.trim(),details:form.elements.details.value.trim(),productService:form.elements.productService.value.trim(),durationMonths:durationValue?Number(durationValue):null,expiryDate:form.elements.expiryDate.value||null,paymentStatusNote:form.elements.paymentStatusNote.value.trim(),paymentCycle:form.elements.paymentCycle.value,startedOn:form.elements.startedOn.value,expectedAmount:numericAmount(form.elements.expectedAmount.value)};
+  if(!Number.isFinite(data.expectedAmount)||data.expectedAmount<0)return openDialog("Check the expected amount","Enter a valid amount with up to two decimal places.","Got it");
+  if(data.durationMonths!==null&&(!Number.isInteger(data.durationMonths)||data.durationMonths<1||data.durationMonths>120))return openDialog("Check the subscription duration","Enter a whole number from 1 to 120 months.","Got it");
+  var editing=Boolean(editingClientId),url=editing?"/api/clients/"+encodeURIComponent(editingClientId):"/api/clients";
+  openDialog(editing?"Save client changes?":"Add this client?",(editing?"Save changes for ":"Add ")+data.name+" with a "+data.paymentCycle+" payment cycle?","Save client",function(){
+    return clientRequest(url,{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)},"Could not save client.")
+      .then(function(client){selectedClientId=client.id;editingClientId=null;clientEditorOpen=false;form.hidden=true;form.reset();$("client-form-title").textContent="Add client";form.querySelector('[type="submit"]').textContent="Save client";$("client-message").textContent="Client saved.";return refreshClientData()});
+  });
+}
+function saveClientPayment(form,client){
+  var amount=numericAmount(form.elements.amount.value),start=form.elements.periodStart.value,end=form.elements.periodEnd.value;
+  if(!Number.isFinite(amount)||amount<=0)return openDialog("Check the payment amount","Enter a positive amount with up to two decimal places.","Got it");
+  if(!start||!end||start>end)return openDialog("Check the months paid","Choose a valid month range.","Got it");
+  var editing=Boolean(editingPaymentId),reason=form.elements.reason.value.trim();
+  if(editing&&!reason)return openDialog("Add a reason","Explain why this payment is changing before saving.","Got it");
+  var body={date:form.elements.date.value,amount:amount,periodStart:start,periodEnd:end,note:form.elements.note.value.trim(),reason:reason};
+  var url="/api/clients/"+encodeURIComponent(client.id)+"/payments"+(editing?"/"+encodeURIComponent(editingPaymentId):"");
+  openDialog(editing?"Save this payment change?":"Add this payment?",(editing?"Change the recorded payment to ":"Record ")+money(amount)+" for "+client.name+" covering "+periodLabel(start,end)+(editing?". Reason: "+reason:"?"),editing?"Save change":"Add payment",function(){
+    return clientRequest(url,{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},editing?"Could not update payment.":"Could not save payment.")
+      .then(function(){resetPaymentEditor();return refreshClientData()});
+  });
+}
+function saveClientInvoice(form,client){
+  var amount=numericAmount(form.elements.amount.value),start=form.elements.periodStart.value,end=form.elements.periodEnd.value;
+  if(!Number.isFinite(amount)||amount<=0)return openDialog("Check the invoice amount","Enter a positive amount with up to two decimal places.","Got it");
+  if(!start||!end||start>end)return openDialog("Check the invoice months","Choose a valid month range. Use January through December for a yearly invoice.","Got it");
+  var sent=form.elements.sent.checked,cleared=form.elements.cleared.checked;
+  if(cleared&&!sent)return openDialog("Invoice status needs an update","A cleared invoice must also be marked as sent.","Got it");
+  var editing=Boolean(editingClientInvoiceId),body={issuedOn:form.elements.issuedOn.value,amount:amount,periodStart:start,periodEnd:end,reference:form.elements.reference.value.trim(),sent:sent,cleared:cleared};
+  var url="/api/clients/"+encodeURIComponent(client.id)+"/invoices"+(editing?"/"+encodeURIComponent(editingClientInvoiceId):"");
+  openDialog(editing?"Save invoice changes?":"Add this invoice?", (editing?"Update ":"Record a ")+(start.slice(0,4)===end.slice(0,4)&&start.slice(5)==="01"&&end.slice(5)==="12"?"yearly":"period")+" invoice for "+client.name+" covering "+periodLabel(start,end)+"?","Save invoice",function(){
+    return clientRequest(url,{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},"Could not save invoice.")
+      .then(function(){resetClientInvoiceEditor();return refreshClientData()});
+  });
+}
+function addDocumentItem(description,quantity,rate){
+  var row=el("div","document-item-row");
+  var descLabel=el("label","","Description"),desc=el("input");desc.type="text";desc.maxLength=300;desc.required=true;desc.placeholder="Service or product";desc.dataset.field="description";desc.value=description||"";descLabel.appendChild(desc);
+  var qtyLabel=el("label","","Quantity"),qty=el("input");qty.type="number";qty.min="0.001";qty.step="any";qty.required=true;qty.value=quantity||"1";qty.dataset.field="quantity";qtyLabel.appendChild(qty);
+  var rateLabel=el("label","","Rate (INR)"),price=el("input");price.type="text";price.inputMode="decimal";price.required=true;price.placeholder="0.00";price.value=rate===0?"0":rate||"";price.dataset.field="rate";rateLabel.appendChild(price);
+  var remove=el("button","del","Remove");remove.type="button";remove.setAttribute("aria-label","Remove line item");
+  remove.addEventListener("click",function(){if($("document-items").children.length>1)row.remove();else{desc.value="";qty.value="1";price.value=""}});
+  row.append(descLabel,qtyLabel,rateLabel,remove);$("document-items").appendChild(row);
+}
+function syncDocumentForm(){
+  var type=$("document-type").value,financial=type==="invoice"||type==="quotation";
+  $("document-financial-fields").hidden=!financial;
+  $("document-srs-fields").hidden=type!=="srs";
+  $("document-other-fields").hidden=type!=="other";
+  $("document-due-wrap").hidden=!financial;
+}
+function documentPayload(form){
+  var type=form.elements.type.value;
+  var body={type:type,title:form.elements.title.value.trim(),clientId:form.elements.clientId.value||null,clientName:form.elements.clientName.value.trim(),number:form.elements.number.value.trim(),issueDate:form.elements.issueDate.value,dueDate:form.elements.dueDate.value||null};
+  if(!body.title)return{error:"Enter a document title."};
+  if((type==="invoice"||type==="quotation")&&!body.clientName)return{error:"Choose a saved client or enter a client/recipient name."};
+  if(type==="invoice"||type==="quotation"){
+    body.items=[];
+    Array.from($("document-items").children).forEach(function(row){
+      var description=row.querySelector('[data-field="description"]').value.trim();
+      var quantity=Number(row.querySelector('[data-field="quantity"]').value);
+      var rate=numericAmount(row.querySelector('[data-field="rate"]').value);
+      body.items.push({description:description,quantity:quantity,rate:rate});
+    });
+    if(!body.items.length||body.items.some(function(item){return !item.description||item.description.length>300||!Number.isFinite(item.quantity)||item.quantity<=0||!Number.isFinite(item.rate)||item.rate<0})){
+      return{error:"Each line item needs a description, positive quantity, and valid rate."};
+    }
+    var tax=$("document-form").elements.taxRate.value.trim();
+    body.taxRate=tax===""?null:numericAmount(tax);
+    if(body.taxRate!==null&&(!Number.isFinite(body.taxRate)||body.taxRate<0||body.taxRate>100))return{error:"Tax rate must be between 0 and 100."};
+    body.terms=form.elements.terms.value.trim();
+  }else if(type==="srs"){
+    body.projectName=form.elements.projectName.value.trim();body.version=form.elements.version.value.trim();
+    body.summary=form.elements.summary.value.trim();body.scope=form.elements.scope.value.trim();
+    body.requirements=form.elements.requirements.value.trim();body.acceptanceCriteria=form.elements.acceptanceCriteria.value.trim();
+  }else body.body=form.elements.body.value.trim();
+  return{data:body};
+}
+function generateDocument(form){
+  var built=documentPayload(form);
+  if(built.error)return openDialog("Check the document details",built.error,"Got it");
+  var body=built.data,editing=Boolean(editingDocumentId);
+  openDialog(editing?"Save document changes?":"Generate this document?", (editing?"Update the ":"Create a ")+documentTypeLabel(body.type)+" PDF"+(body.number?" ("+body.number+")":"")+" for "+(body.clientName||body.title)+"?",editing?"Save changes":"Generate PDF",function(){
+    var button=$("document-generate");button.disabled=true;button.textContent=editing?"Saving…":"Generating…";
+    return clientRequest(editing?"/api/documents/"+encodeURIComponent(editingDocumentId):"/api/documents/generate",{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},editing?"Could not update document.":"Could not generate PDF.")
+      .then(function(){ $("document-message").textContent=editing?"Document details and PDF updated.":"PDF generated. It is listed under All documents."; $("document-message").className="msg ok";resetDocumentForm();return load()})
+      .finally(function(){button.disabled=false;button.textContent=editing&&!editingDocumentId?"Generate PDF":editing?"Save document changes":"Generate PDF"});
+  });
+}
+function saveDocumentMetadata(form){
+  var amountText=form.elements.amount.value.trim(),amount=amountText?numericAmount(amountText):null;
+  if(amountText&&(!Number.isFinite(amount)||amount<0))return openDialog("Check the document amount","Enter a valid amount with up to two decimal places.","Got it");
+  var file=form.elements.replacementFile.files&&form.elements.replacementFile.files[0];
+  if(file&&(file.size>10*1024*1024||!file.name.toLowerCase().endsWith(".pdf")))return openDialog("Check the replacement PDF","Choose a PDF no larger than 10 MB.","Got it");
+  var payload=new FormData(form);payload.set("metadataOnly","true");payload.set("amount",amount==null?"":String(amount));if(!file)payload.delete("replacementFile");
+  openDialog("Save document details?","Update "+form.elements.title.value.trim()+"?"+(file?" The replacement PDF will also be saved.":""),"Save changes",function(){
+    return clientRequest("/api/documents/"+encodeURIComponent(metadataDocumentId),{method:"PUT",body:payload},"Could not update document.")
+      .then(function(){$("document-message").textContent="Document details updated."; $("document-message").className="msg ok";resetDocumentMetadataForm();return load()});
+  });
+}
+function uploadOldInvoice(form){
+  var fileInput=form.elements.file,file=fileInput.files&&fileInput.files[0];
+  if(!file)return openDialog("Choose a PDF","Select an invoice PDF to upload.","Got it");
+  if(file.size>10*1024*1024)return openDialog("PDF is too large","Choose a PDF no larger than 10 MB.","Got it");
+  if(!file.name.toLowerCase().endsWith(".pdf"))return openDialog("PDF files only","Choose an invoice file with a .pdf extension.","Got it");
+  var amountText=form.elements.amount.value.trim(),amount=amountText?numericAmount(amountText):null;
+  if(amountText&&(!Number.isFinite(amount)||amount<0))return openDialog("Check the invoice amount","Enter a valid amount with up to two decimal places.","Got it");
+  var payload=new FormData(form);payload.set("amount",amount==null?"":String(amount));
+  openDialog("Upload this old invoice?","Save "+form.elements.title.value.trim()+" to Invoice Management?","Upload invoice",function(){
+    var button=$("document-upload-submit");button.disabled=true;button.textContent="Uploading…";
+    return clientRequest("/api/documents/upload",{method:"POST",body:payload},"Could not upload invoice.")
+      .then(function(){ $("document-message").textContent="Old invoice uploaded."; $("document-message").className="msg ok";form.reset();return load()})
+      .finally(function(){button.disabled=false;button.textContent="Upload invoice"});
+  });
+}
 function render(){
   $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
   var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list"),$("deleted-list")];
-  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});return}
+  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));return}
   $("d-bal").textContent=money(T.bal);
   $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
   $("v-deposit").querySelector(".total").textContent=money(T.dep);
@@ -334,13 +857,13 @@ function render(){
   var dateCell=function(td,o){td.textContent=fmtDate((o.e||o).date);td.style.whiteSpace="nowrap"};
   var noteCell=function(td,o){td.textContent=(o.e||o).note||"—"};
   if(!entries.length)empty(boxes[0],"No activity yet. Add a deposit to get started.");
-  else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}}]);
+  else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"",num:true,cell:function(td,o){var b=el("button","inline-action","Edit");b.type="button";b.addEventListener("click",function(){editEntry(o.e)});td.appendChild(b)}}]);
   ["deposit","expense"].forEach(function(t,k){
     var list=newest.filter(function(o){return o.e.type===t}),box=boxes[1+k];
     if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":"No expenses recorded yet.");
     historyPages[t]=Math.min(historyPages[t],Math.max(1,Math.ceil(list.length/pageSize)));
     var pageRows=list.slice((historyPages[t]-1)*pageSize,historyPages[t]*pageSize);
-    table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var b=el("button","del","Delete");b.type="button";b.setAttribute("aria-label","Delete entry "+String(o.e.id));b.addEventListener("click",function(){del(o.e.id,b,o.e.note||"this entry")});td.appendChild(b)}}]);
+    table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var edit=el("button","inline-action","Edit"),remove=el("button","del","Delete");edit.type=remove.type="button";edit.addEventListener("click",function(){editEntry(o.e)});remove.setAttribute("aria-label","Delete entry "+String(o.e.id));remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(edit,remove)}}]);
     addPagination(box,t,list.length);
   });
   var deletionBox=boxes[3];
@@ -362,9 +885,11 @@ function render(){
     ]);
     addPagination(deletionBox,"deletions",deletedEntries.length);
   }
+  renderClients();
+  renderDocuments();
 }
 function show(v){
-  if(!["dashboard","deposit","expense"].includes(v))v="dashboard";
+  if(!["dashboard","deposit","expense","clients","documents"].includes(v))v="dashboard";
   document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
@@ -377,7 +902,7 @@ function showLogin(message,isError){
 }
 function showTracker(){
   $("login-screen").hidden=true;$("tracker-app").hidden=false;
-  var h=location.hash.slice(1);show(["dashboard","deposit","expense"].indexOf(h)>=0?h:"dashboard");
+  var h=location.hash.slice(1);show(["dashboard","deposit","expense","clients","documents"].indexOf(h)>=0?h:"dashboard");
   load();
 }
 $("login-form").addEventListener("submit",function(event){
@@ -396,6 +921,59 @@ $("logout-button").addEventListener("click",function(){
     .then(function(){ $("login-form").reset();showLogin("You have signed out.",false) })
     .catch(function(){openDialog("Couldn't sign out","Please try again.","Close")});
 });
+$("client-add-button").addEventListener("click",function(){
+  resetPaymentEditor();resetClientInvoiceEditor();
+  selectedClientId=null;editingClientId=null;clientEditorOpen=true;
+  var form=$("client-form");form.reset();form.elements.startedOn.value=today();form.elements.expectedAmount.value="0.00";
+  $("client-form-title").textContent="Add client";form.querySelector('[type="submit"]').textContent="Save client";
+  form.hidden=false;renderClients();form.scrollIntoView({behavior:"smooth",block:"start"});
+});
+$("client-cancel").addEventListener("click",function(){
+  resetPaymentEditor();resetClientInvoiceEditor();
+  var form=$("client-form");form.hidden=true;form.reset();clientEditorOpen=false;editingClientId=null;
+  $("client-form-title").textContent="Add client";form.querySelector('[type="submit"]').textContent="Save client";renderClients();
+});
+$("client-back").addEventListener("click",function(){resetPaymentEditor();resetClientInvoiceEditor();selectedClientId=null;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
+$("client-form").addEventListener("submit",function(event){event.preventDefault();saveClient(event.currentTarget)});
+$("payment-cancel-edit").addEventListener("click",resetPaymentEditor);
+$("client-invoice-cancel").addEventListener("click",resetClientInvoiceEditor);
+$("payment-form").addEventListener("submit",function(event){
+  event.preventDefault();var client=clients.find(function(item){return item.id===selectedClientId});
+  if(client)saveClientPayment(event.currentTarget,client);
+});
+$("invoice-form").addEventListener("submit",function(event){
+  event.preventDefault();var client=clients.find(function(item){return item.id===selectedClientId});
+  if(client)saveClientInvoice(event.currentTarget,client);
+});
+$("invoice-form").elements.sent.addEventListener("change",function(event){
+  if(!event.currentTarget.checked)$("invoice-form").elements.cleared.checked=false;
+});
+$("invoice-form").elements.cleared.addEventListener("change",function(event){
+  if(event.currentTarget.checked)$("invoice-form").elements.sent.checked=true;
+});
+$("document-form").elements.issueDate.value=today();
+addDocumentItem();
+syncDocumentForm();
+$("document-type").addEventListener("change",syncDocumentForm);
+$("document-cancel-edit").addEventListener("click",resetDocumentForm);
+$("document-add-item").addEventListener("click",function(){addDocumentItem()});
+$("document-form").elements.clientId.addEventListener("change",function(event){
+  var client=clients.find(function(item){return item.id===event.currentTarget.value});
+  if(client)$("document-form").elements.clientName.value=client.name;
+});
+$("document-upload-form").elements.clientId.addEventListener("change",function(event){
+  var client=clients.find(function(item){return item.id===event.currentTarget.value});
+  if(client)$("document-upload-form").elements.clientName.value=client.name;
+});
+$("document-form").addEventListener("submit",function(event){event.preventDefault();generateDocument(event.currentTarget)});
+$("document-metadata-form").addEventListener("submit",function(event){event.preventDefault();saveDocumentMetadata(event.currentTarget)});
+$("document-edit-cancel").addEventListener("click",resetDocumentMetadataForm);
+$("document-metadata-form").elements.clientId.addEventListener("change",function(event){
+  var client=clients.find(function(item){return item.id===event.currentTarget.value});
+  if(client)$("document-metadata-form").elements.clientName.value=client.name;
+});
+$("document-upload-form").addEventListener("submit",function(event){event.preventDefault();uploadOldInvoice(event.currentTarget)});
+$("document-filter").addEventListener("change",renderDocuments);
 document.querySelectorAll("nav button[data-view]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
 $("retry").addEventListener("click",function(){load()});
 window.addEventListener("focus",function(){if(!$("tracker-app").hidden)load()});

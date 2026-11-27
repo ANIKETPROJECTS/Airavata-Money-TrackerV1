@@ -1,14 +1,14 @@
 kind = "web"
 previewPath = "/"
 title = "Airavata Money Tracker"
-description = "Airavata Money Tracker keeps deposits, expenses, and balances organized in Indian rupees with a simple JSON-file ledger."
+description = "Airavata Money Tracker organizes deposits, expenses, clients, payment periods, and private invoice, quotation, and SRS PDFs using the supplied company letterhead."
 version = "1.0.0"
 id = "artifacts/money-tracker"
 router = "path"
 
 [[services]]
 name = "web"
-paths = ["/", "/api/entries", "/api/auth"]
+paths = ["/", "/api/entries", "/api/auth", "/api/clients", "/api/documents"]
 localPort = 23703
 
 [services.development]

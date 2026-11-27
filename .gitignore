@@ -55,3 +55,4 @@ Thumbs.db
 .local/
 /artifacts/money-tracker/data.json
 /artifacts/money-tracker/data.json.tmp
+/artifacts/money-tracker/documents/
