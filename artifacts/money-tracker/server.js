@@ -292,15 +292,17 @@ function reminderFields(body) {
 function validTaskNote(note) {
   return Boolean(note && typeof note.id === 'string' && note.id
     && typeof note.content === 'string' && note.content.trim() && note.content.length <= 3000
+    && ['pending', 'completed'].includes(note.status)
     && typeof note.createdAt === 'string' && Number.isFinite(Date.parse(note.createdAt))
     && typeof note.updatedAt === 'string' && Number.isFinite(Date.parse(note.updatedAt)));
 }
 
-function taskNoteFields(body) {
+function taskNoteFields(body, existingStatus = 'pending') {
   if (!body || typeof body !== 'object') return null;
   const content = typeof body.content === 'string' ? body.content.trim() : '';
-  if (!content || content.length > 3000) return null;
-  return { content };
+  const status = body.status === undefined ? existingStatus : body.status;
+  if (!content || content.length > 3000 || !['pending', 'completed'].includes(status)) return null;
+  return { content, status };
 }
 
 const credentialCategories = ['account', 'server', 'database', 'network', 'other'];
@@ -413,7 +415,7 @@ function readStore() {
     reminders: data.reminders || [],
     notifications: data.notifications || [],
     pushSubscriptions: data.pushSubscriptions || [],
-    notes: data.notes || [],
+    notes: (data.notes || []).map(note => ({ ...note, status: note.status || 'pending' })),
     credentialsVaultSalt: data.credentialsVaultSalt || '',
     credentials: data.credentials || []
   };
@@ -756,8 +758,10 @@ if (Array.isArray(rawStore) || !Array.isArray(rawStore.notes)) {
   const now = Date.now();
   initializedStore.notes = initialTaskNotes.map((content, index) => {
     const timestamp = new Date(now - (initialTaskNotes.length - index) * 1000).toISOString();
-    return { id: randomUUID(), content, createdAt: timestamp, updatedAt: timestamp };
+    return { id: randomUUID(), content, status: 'pending', createdAt: timestamp, updatedAt: timestamp };
   });
+  save(initializedStore);
+} else if (rawStore.notes.some(note => !note.status)) {
   save(initializedStore);
 }
 readStore();
@@ -1231,12 +1235,25 @@ app.post('/api/notes', (req, res) => {
   res.status(201).json(note);
 });
 app.put('/api/notes/:id', (req, res) => {
-  const fields = taskNoteFields(req.body);
-  if (!fields) return res.status(400).json({ error: 'Write a note of up to 3,000 characters.' });
   const store = readStore();
   const note = store.notes.find(item => item.id === req.params.id);
   if (!note) return res.status(404).json({ error: 'Note not found.' });
+  const fields = taskNoteFields(req.body, note.status);
+  if (!fields) return res.status(400).json({ error: 'Write a note of up to 3,000 characters and choose pending or completed.' });
   note.content = fields.content;
+  note.status = fields.status;
+  note.updatedAt = new Date().toISOString();
+  save(store);
+  res.json(note);
+});
+app.patch('/api/notes/:id/status', (req, res) => {
+  if (!['pending', 'completed'].includes(req.body?.status)) {
+    return res.status(400).json({ error: 'Choose pending or completed.' });
+  }
+  const store = readStore();
+  const note = store.notes.find(item => item.id === req.params.id);
+  if (!note) return res.status(404).json({ error: 'Note not found.' });
+  note.status = req.body.status;
   note.updatedAt = new Date().toISOString();
   save(store);
   res.json(note);

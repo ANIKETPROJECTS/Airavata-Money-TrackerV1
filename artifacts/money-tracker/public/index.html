@@ -265,12 +265,15 @@ label{color:#59687b;font-size:12px;font-weight:600;gap:6px}
 .dialog-button.primary:hover{background:#0d58b1;color:#fff}
 .dialog-button.danger{background:var(--red);border-color:var(--red);color:#fff}
 button:disabled{cursor:not-allowed}
-.tablewrap{border-radius:10px;scrollbar-color:#c2ccda transparent}
-table{font-size:13px}
-th,td{padding:12px 10px;border-bottom-color:#edf0f5}
-th{background:#f6f8fb;color:#738095;font-size:10px;letter-spacing:.07em}
+.tablewrap{border:1px solid #dce4ee;border-radius:12px;background:#fff;box-shadow:0 5px 16px #20334a08;scrollbar-color:#c2ccda transparent}
+table{min-width:680px;font-size:13px;border-collapse:separate;border-spacing:0}
+th,td{padding:12px 11px;border-right:1px solid #e3e9f1;border-bottom:1px solid #e3e9f1;line-height:1.45}
+th{background:#f4f7fb;color:#65758a;font-size:10px;letter-spacing:.07em;box-shadow:0 1px 0 #dfe6ef}
+th:last-child,td:last-child{border-right:0}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even) td{background:#fafbfd}
 tbody tr{transition:background .14s}
-tbody tr:hover{background:#f8fbff}
+.tablewrap tbody tr:hover td{background:#f1f6fd}
 td.note{color:#344256}
 .pagination{color:#718096}
 .pill,.status-pill,.reminder-status{font-weight:700}
@@ -326,6 +329,10 @@ td.note{color:#344256}
 .task-note-card:nth-child(4n+3){border-top-color:var(--brand-yellow)}
 .task-note-card:nth-child(4n){border-top-color:var(--brand-red)}
 .task-note-body{margin:0 0 16px;color:#344256;white-space:pre-wrap;overflow-wrap:anywhere}
+.task-note-body.completed{color:#8793a4;text-decoration:line-through;text-decoration-thickness:1.5px}
+.task-note-status{align-self:flex-start;margin-bottom:10px;padding:4px 8px;border-radius:999px;font-size:10px;font-weight:700}
+.task-note-status.pending{background:var(--yellow-bg);color:var(--yellow)}
+.task-note-status.completed{background:var(--green-bg);color:var(--green)}
 .task-note-meta{margin-top:auto;color:#8290a2;font-size:11px}
 .task-note-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:10px}
 .credential-lock-badge{padding:6px 10px;border-radius:999px;background:var(--green-bg);color:var(--green);font-size:11px;font-weight:700}
@@ -1292,10 +1299,17 @@ function renderNotes(){
   if(!rows.length)return empty(box,"No notes match your search.");
   box.textContent="";
   rows.forEach(function(note){
-    var card=el("article","card task-note-card"),body=el("p","task-note-body",note.content);
+    var completed=note.status==="completed";
+    var card=el("article","card task-note-card"),status=el("span","task-note-status "+(completed?"completed":"pending"),completed?"Completed":"Pending");
+    var body=el("p","task-note-body"+(completed?" completed":""),note.content);
     var metaText="Added "+noteTimestamp(note.createdAt);
     if(note.updatedAt!==note.createdAt)metaText+=" · Updated "+noteTimestamp(note.updatedAt);
     var meta=el("p","task-note-meta",metaText),actions=el("div","task-note-actions");
+    var statusButton=el("button","inline-action",completed?"Mark pending":"Mark complete");
+    statusButton.type="button";statusButton.setAttribute("aria-pressed",String(completed));
+    statusButton.setAttribute("aria-label",completed?"Mark task note pending":"Mark task note completed");
+    statusButton.addEventListener("click",function(){toggleTaskNoteStatus(note,statusButton)});
+    actions.appendChild(statusButton);
     function action(label,handler,danger){
       var button=el("button","inline-action"+(danger?" danger":""),label);
       button.type="button";button.addEventListener("click",handler);actions.appendChild(button);
@@ -1303,8 +1317,23 @@ function renderNotes(){
     action("View",function(){viewNote(note)});
     action("Edit",function(){editNote(note)});
     action("Delete",function(){deleteNote(note)},true);
-    card.append(body,meta,actions);box.appendChild(card);
+    card.append(status,body,meta,actions);box.appendChild(card);
   });
+}
+function toggleTaskNoteStatus(note,button){
+  var status=note.status==="completed"?"pending":"completed";
+  button.disabled=true;
+  clientRequest("/api/notes/"+encodeURIComponent(note.id)+"/status",{
+    method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:status})
+  },"Could not update task status.")
+    .then(function(updated){
+      var index=notes.findIndex(function(item){return item.id===updated.id});
+      if(index>=0)notes[index]=updated;
+      $("note-message").textContent=status==="completed"?"Task marked completed.":"Task moved back to pending.";
+      $("note-message").className="msg ok";renderNotes();
+    })
+    .catch(function(error){$("note-message").textContent=error.message||"Could not update task status.";$("note-message").className="msg err"})
+    .finally(function(){button.disabled=false});
 }
 function resetNoteForm(){
   editingNoteId=null;
