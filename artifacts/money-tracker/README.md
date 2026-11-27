@@ -25,6 +25,8 @@ API:
 - `PUT /api/clients/:id/invoices/:invoiceId` → update the months, amount, reference, and sent/cleared state of a client invoice
 - `DELETE /api/clients/:id/invoices/:invoiceId` → permanently removes a client invoice and writes a summary audit record
 - `/api/documents` → signed-in document list, PDF generation, old-invoice upload, and download
+- `GET /api/documents/:id/preview` → securely streams a saved PDF inline for browser viewing
+- `GET /api/documents/:id/file` → downloads the saved PDF as an attachment
 - `PUT /api/documents/:id` → regenerate a generated PDF from its saved fields, or update uploaded-file details and optionally replace its PDF
 - `DELETE /api/documents/:id` → permanently removes a PDF and writes a summary audit record
 

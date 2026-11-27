@@ -941,6 +941,23 @@ app.get('/api/documents/:id/file', (req, res) => {
     if (error && !res.headersSent) res.status(500).json({ error: 'Could not download this document.' });
   });
 });
+app.get('/api/documents/:id/preview', (req, res) => {
+  const document = readStore().documents.find(item => item.id === req.params.id);
+  if (!document) return res.status(404).json({ error: 'Document not found.' });
+  const documentFile = path.join(documentsFolder, `${document.id}.pdf`);
+  if (!existsSync(documentFile)) return res.status(404).json({ error: 'The stored document file is missing.' });
+  res.sendFile(documentFile, {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  }, error => {
+    if (error) process.stderr.write(`Document preview failed: ${error.message}\n`);
+    if (error && !res.headersSent) res.status(500).json({ error: 'Could not preview this document.' });
+  });
+});
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
 app.use(express.static(path.join(folder, 'public')));
 app.use((error, _req, res, _next) => {

@@ -90,6 +90,12 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .section-heading h1{margin-bottom:20px}
 .client-actions{display:flex;gap:8px;flex-wrap:wrap}
 .client-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px}
+.client-list-controls{display:grid;grid-template-columns:minmax(210px,2fr) repeat(5,minmax(125px,1fr)) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
+.client-list-controls label{font-size:12px}
+.client-list-controls select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;width:100%}
+.client-list-controls input{background:var(--panel)}
+.client-result-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.client-filter-reset{white-space:nowrap}
 .client-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .client-form-grid .wide{grid-column:1/-1}
 .client-form-grid select,.client-form-grid textarea{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
@@ -129,6 +135,8 @@ body:has(.modal:not([hidden])){overflow:hidden}
 @media(max-width:1100px){
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
+.client-list-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.client-search-label{grid-column:span 2}
 }
 @media(max-width:767px){
 .app{height:auto;min-height:100dvh;overflow:visible;flex-direction:column}
@@ -145,6 +153,9 @@ nav button{flex:1;min-width:76px;justify-content:center;flex-direction:column;ga
 main{height:auto;min-height:58vh;overflow:visible;padding:20px 14px}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
+.client-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+.client-search-label{grid-column:1/-1}
+.client-filter-reset{width:100%}
 .grid2{grid-template-columns:1fr}
 .tablewrap{max-height:55vh}
 .pagination{flex-wrap:wrap}
@@ -226,7 +237,19 @@ form .notef,form .btn{grid-column:1/-1}
       <label class="wide">Basic details / notes<textarea name="details" maxlength="1000" placeholder="Optional contact or service details"></textarea></label>
       <div class="client-form-actions"><button class="page-button" id="client-cancel" type="button">Cancel</button><button class="btn g" type="submit">Save client</button></div>
     </form>
-    <div id="client-overview"></div>
+    <div id="client-list-view">
+      <div class="card client-list-controls" aria-label="Search, filter, and sort clients">
+        <label class="client-search-label">Search clients<input id="client-search" type="search" placeholder="Name, service, contact, notes…" autocomplete="off"></label>
+        <label>Payment cycle<select id="client-cycle-filter"><option value="all">All cycles</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></label>
+        <label>Payment history<select id="client-payment-filter"><option value="all">Any history</option><option value="has-payments">Has payments</option><option value="no-payments">No payments</option></select></label>
+        <label>Invoice status<select id="client-invoice-filter"><option value="all">Any status</option><option value="uncleared">Sent, not cleared</option><option value="cleared">Has cleared invoices</option><option value="no-invoices">No invoices</option></select></label>
+        <label>Sort by<select id="client-sort-by"><option value="startedOn">Started date</option><option value="name">Client name</option><option value="productService">Product / service</option><option value="paymentCycle">Payment cycle</option><option value="expectedAmount">Expected amount</option></select></label>
+        <label>Order<select id="client-sort-order"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
+        <button class="page-button client-filter-reset" id="client-filter-reset" type="button">Reset</button>
+        <p class="client-result-count" id="client-result-count" aria-live="polite"></p>
+      </div>
+      <div id="client-overview"></div>
+    </div>
     <section id="client-detail" hidden>
       <div class="client-toolbar"><button class="page-button" id="client-back" type="button">← All clients</button></div>
       <div class="card client-profile" id="client-profile"></div>
@@ -360,7 +383,8 @@ form .notef,form .btn{grid-column:1/-1}
 "use strict";
 var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false;
-var editingEntryId=null,editingEntryType=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
+var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
+var editingEntryId=null,editingEntryType=null,editingPaymentId=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
 var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 function money(n){return fmt.format(n)}
@@ -528,14 +552,56 @@ function apiError(response,fallback){return response.json().catch(function(){ret
 function updatePageButtons(type,total){
   var pages=Math.max(1,Math.ceil(total/pageSize));historyPages[type]=Math.min(historyPages[type],pages);return historyPages[type];
 }
+function renderClientList(){
+  var box=$("client-overview"),query=clientListState.search.trim().toLocaleLowerCase();
+  var visible=clients.filter(function(client){
+    if(clientListState.cycle!=="all"&&client.paymentCycle!==clientListState.cycle)return false;
+    if(clientListState.payments==="has-payments"&&!client.payments.length)return false;
+    if(clientListState.payments==="no-payments"&&client.payments.length)return false;
+    var invoices=client.invoices||[];
+    if(clientListState.invoiceStatus==="uncleared"&&!invoices.some(function(invoice){return invoice.sent&&!invoice.cleared}))return false;
+    if(clientListState.invoiceStatus==="cleared"&&!invoices.some(function(invoice){return invoice.cleared}))return false;
+    if(clientListState.invoiceStatus==="no-invoices"&&invoices.length)return false;
+    if(query){
+      var searchable=[client.name,client.productService,client.email,client.phone,client.paymentStatusNote,client.details,cycleLabel(client.paymentCycle),client.startedOn,client.expiryDate,money(client.expectedAmount)].join(" ").toLocaleLowerCase();
+      if(!searchable.includes(query))return false;
+    }
+    return true;
+  });
+  var key=clientListState.sortBy,direction=clientListState.sortOrder==="asc"?1:-1;
+  visible.sort(function(a,b){
+    var left=a[key],right=b[key],comparison;
+    if(key==="expectedAmount")comparison=Number(left)-Number(right);
+    else comparison=String(left||"").localeCompare(String(right||""),"en",{numeric:true,sensitivity:"base"});
+    if(comparison===0)comparison=String(a.name||"").localeCompare(String(b.name||""),"en",{sensitivity:"base"});
+    return comparison*direction;
+  });
+  $("client-result-count").textContent="Showing "+visible.length+" of "+clients.length+" clients";
+  if(!clients.length)return empty(box,"No clients yet. Add a client to track payment cycles and invoices.");
+  if(!visible.length)return empty(box,"No clients match your search and filters.");
+  table(box,visible,[
+    {h:"Client",cell:function(td,c){td.textContent=c.name}},
+    {h:"Product / service",cell:function(td,c){td.textContent=c.productService||"—"}},
+    {h:"Cycle",cell:function(td,c){td.textContent=cycleLabel(c.paymentCycle)}},
+    {h:"Started",cell:function(td,c){td.textContent=fmtDate(c.startedOn)}},
+    {h:"Expected",num:true,cell:function(td,c){td.textContent=money(c.expectedAmount)}},
+    {h:"Payment status note",cell:function(td,c){td.textContent=c.paymentStatusNote||"—"}},
+    {h:"Actions",num:true,cell:function(td,c){
+      var view=el("button","inline-action","View"),remove=el("button","inline-action danger","Delete");
+      view.type=remove.type="button";
+      view.addEventListener("click",function(){selectedClientId=c.id;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
+      remove.addEventListener("click",function(){deleteClient(c)});
+      td.append(view,remove);
+    }}
+  ]);
+}
 function renderClients(){
   var box=$("client-overview"),detail=$("client-detail"),client=clients.find(function(item){return item.id===selectedClientId});
   if(selectedClientId&&!client)selectedClientId=null;
   client=clients.find(function(item){return item.id===selectedClientId});
-  box.hidden=Boolean(client)&&!clientEditorOpen;detail.hidden=!client||clientEditorOpen;
+  box.hidden=Boolean(client)&&!clientEditorOpen;$("client-list-view").hidden=Boolean(client)&&!clientEditorOpen;detail.hidden=!client||clientEditorOpen;
   if(!client){
-    if(!clients.length)return empty(box,"No clients yet. Add a client to track payment cycles and invoices.");
-    table(box,clients,[{h:"Client",cell:function(td,c){td.textContent=c.name}},{h:"Product / service",cell:function(td,c){td.textContent=c.productService||"—"}},{h:"Cycle",cell:function(td,c){td.textContent=cycleLabel(c.paymentCycle)}},{h:"Started",cell:function(td,c){td.textContent=fmtDate(c.startedOn)}},{h:"Expected",num:true,cell:function(td,c){td.textContent=money(c.expectedAmount)}},{h:"Payment status note",cell:function(td,c){td.textContent=c.paymentStatusNote||"—"}},{h:"Actions",num:true,cell:function(td,c){var view=el("button","inline-action","View"),remove=el("button","inline-action danger","Delete");view.type=remove.type="button";view.addEventListener("click",function(){selectedClientId=c.id;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});remove.addEventListener("click",function(){deleteClient(c)});td.append(view,remove)}}]);
+    renderClientList();
     return;
   }
   var profile=$("client-profile");profile.textContent="";
@@ -618,11 +684,8 @@ function renderDocuments(){
     {h:"Date",cell:function(td,d){td.textContent=d.issueDate?fmtDate(d.issueDate):fmtDate(d.createdAt.slice(0,10))}},
     {h:"Amount",num:true,cell:function(td,d){td.textContent=d.amount==null?"—":money(d.amount)}},
     {h:"Source",cell:function(td,d){td.appendChild(el("span","source-label",d.source==="uploaded"?"Uploaded":"Generated"))}},
-    {h:"Actions",num:true,cell:function(td,d){var view=el("button","inline-action","View"),a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewDocumentDetails(d)});a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.addEventListener("click",function(){editDocument(d)});remove.addEventListener("click",function(){deleteDocument(d,remove)});td.append(view,a,edit,remove)}}
+    {h:"Actions",num:true,cell:function(td,d){var view=el("a","document-link","View"),a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.href="/api/documents/"+encodeURIComponent(d.id)+"/preview";view.target="_blank";view.rel="noopener noreferrer";view.setAttribute("aria-label","View "+d.title);a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.type=remove.type="button";edit.addEventListener("click",function(){editDocument(d)});remove.addEventListener("click",function(){deleteDocument(d,remove)});td.append(view,a,edit,remove)}}
   ]);
-}
-function viewDocumentDetails(record){
-  openDialog("Document details",(record.demo?"SAMPLE — NOT FOR PAYMENT\n":"")+"Type: "+documentTypeLabel(record.type)+"\nTitle: "+record.title+"\nNumber: "+(record.number||"—")+"\nClient: "+(record.clientName||"—")+"\nDate: "+(record.issueDate?fmtDate(record.issueDate):fmtDate(record.createdAt.slice(0,10)))+"\nAmount: "+(record.amount==null?"—":money(record.amount))+"\nSource: "+(record.source==="uploaded"?"Uploaded PDF":"Generated PDF")+"\nNote: "+(record.note||"—"),"Close");
 }
 function deleteDocument(record,button){
   openDialog("Delete document permanently?","Delete “"+record.title+"” and its PDF? This cannot be undone. A short audit summary will remain.","Delete permanently",function(){
@@ -986,6 +1049,15 @@ $("client-cancel").addEventListener("click",function(){
   $("client-form-title").textContent="Add client";form.querySelector('[type="submit"]').textContent="Save client";renderClients();
 });
 $("client-back").addEventListener("click",function(){resetPaymentEditor();resetClientInvoiceEditor();selectedClientId=null;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
+$("client-search").addEventListener("input",function(event){clientListState.search=event.currentTarget.value;renderClientList()});
+[["client-cycle-filter","cycle"],["client-payment-filter","payments"],["client-invoice-filter","invoiceStatus"],["client-sort-by","sortBy"],["client-sort-order","sortOrder"]].forEach(function(pair){
+  $(pair[0]).addEventListener("change",function(event){clientListState[pair[1]]=event.currentTarget.value;renderClientList()});
+});
+$("client-filter-reset").addEventListener("click",function(){
+  clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
+  $("client-search").value="";$("client-cycle-filter").value="all";$("client-payment-filter").value="all";$("client-invoice-filter").value="all";$("client-sort-by").value="startedOn";$("client-sort-order").value="desc";
+  renderClientList();$("client-search").focus();
+});
 $("client-form").addEventListener("submit",function(event){event.preventDefault();saveClient(event.currentTarget)});
 $("payment-cancel-edit").addEventListener("click",resetPaymentEditor);
 $("client-invoice-cancel").addEventListener("click",resetClientInvoiceEditor);
