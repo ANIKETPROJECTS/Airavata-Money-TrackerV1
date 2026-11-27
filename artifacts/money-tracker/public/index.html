@@ -328,6 +328,35 @@ td.note{color:#344256}
 .task-note-body{margin:0 0 16px;color:#344256;white-space:pre-wrap;overflow-wrap:anywhere}
 .task-note-meta{margin-top:auto;color:#8290a2;font-size:11px}
 .task-note-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:10px}
+.credential-lock-badge{padding:6px 10px;border-radius:999px;background:var(--green-bg);color:var(--green);font-size:11px;font-weight:700}
+.credential-security-note,.credential-unlock-state{color:var(--muted);font-size:13px}
+.credential-lock-panel{max-width:560px;margin-top:18px}
+.credential-lock-panel h2{margin-top:0}
+.credential-lock-panel form{display:grid;gap:13px}
+.credential-toolbar-heading{align-items:center}
+.credential-top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.credential-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.credential-form-grid h2{margin:0}
+.credential-form-grid .wide{grid-column:1/-1}
+.credential-form-grid textarea{resize:vertical}
+.credential-form-actions{display:flex;justify-content:flex-end;gap:8px}
+.credential-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:12px;align-items:end;margin:10px 0 16px}
+.credential-toolbar label{font-size:12px}
+.credential-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.credential-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.credential-card{display:flex;flex-direction:column;min-height:190px;padding:18px;border-left:3px solid var(--brand-blue)}
+.credential-card:nth-child(4n+2){border-left-color:var(--brand-green)}
+.credential-card:nth-child(4n+3){border-left-color:var(--brand-yellow)}
+.credential-card:nth-child(4n){border-left-color:var(--brand-red)}
+.credential-card h2{margin:0;font-size:16px;overflow-wrap:anywhere}
+.credential-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.credential-category{flex:none;padding:4px 8px;border-radius:999px;background:var(--blue-bg);color:var(--blue);font-size:10px;font-weight:700}
+.credential-summary{margin:14px 0;color:#536174;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.credential-details{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fafc}
+.credential-details p{margin:0 0 9px;font-size:12px;overflow-wrap:anywhere}
+.credential-details p:last-child{margin-bottom:0}
+.credential-details pre{margin:4px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:12px;line-height:1.6;color:#344256}
+.credential-card-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:12px}
 ::selection{background:#d9eaff;color:#14365f}
 @media(max-width:1100px){
   nav{width:238px}
@@ -366,6 +395,15 @@ td.note{color:#344256}
   .task-note-toolbar .page-button{width:100%}
   .task-note-grid{grid-template-columns:1fr}
   .task-note-card{min-height:0}
+  .credential-form-grid{grid-template-columns:1fr}
+  .credential-form-grid .wide{grid-column:auto}
+  .credential-toolbar{grid-template-columns:1fr}
+  .credential-toolbar label:first-child{grid-column:1/-1}
+  .credential-cards{grid-template-columns:1fr}
+  .credential-card{min-height:0}
+  .credentials-toolbar-heading{align-items:flex-start;flex-direction:column}
+  .credential-top-actions{width:100%}
+  .credential-top-actions button{flex:1}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -396,6 +434,7 @@ td.note{color:#344256}
   <button data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>Task/Notes</button>
   <button data-view="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14h.5a4 4 0 0 1 4 4v2"/></svg>Client Tracking</button>
   <button data-view="documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Invoice Management</button>
+  <button data-view="credentials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Credentials</button>
   <button data-view="reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6M19 5l1.5 1.5"/></svg>Reminders</button>
   <button data-view="notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Notifications<span class="nav-badge" id="notification-badge" hidden>0</span></button>
   </div>
@@ -441,6 +480,46 @@ td.note{color:#344256}
       <p id="notes-result-count" class="task-note-count" aria-live="polite"></p>
     </div>
     <div id="notes-list" class="task-note-grid"></div>
+  </section>
+  <section id="v-credentials" class="view" hidden>
+    <div class="section-heading"><h1>Credentials</h1><span class="credential-lock-badge">Encrypted vault</span></div>
+    <p class="credential-security-note">Vault entries are encrypted before they are saved. The vault locks when you leave this section or after inactivity.</p>
+    <div id="credentials-lock-panel" class="card credential-lock-panel">
+      <h2>Unlock credentials</h2>
+      <p>Enter your separate vault password to view or manage saved credentials.</p>
+      <form id="credentials-unlock-form">
+        <label>Vault password<input name="password" type="password" autocomplete="current-password" maxlength="512" required></label>
+        <button class="btn g" id="credentials-unlock-button" type="submit">Unlock vault</button>
+        <p class="msg" id="credentials-lock-message" role="alert" aria-live="polite"></p>
+      </form>
+    </div>
+    <div id="credentials-vault-panel" hidden>
+      <div class="section-heading credentials-toolbar-heading">
+        <p class="credential-unlock-state">Unlocked for this session. It will lock after 15 minutes without activity.</p>
+        <div class="credential-top-actions"><button class="btn g" id="credential-add-button" type="button">Add credential</button><button class="page-button" id="credential-lock-button" type="button">Lock vault</button></div>
+      </div>
+      <p class="msg" id="credential-message" role="status" aria-live="polite"></p>
+      <form id="credential-form" class="card credential-form-grid" hidden>
+        <h2 class="wide" id="credential-form-title">Add credential</h2>
+        <label>Label<input name="label" maxlength="120" required placeholder="Example: Production MongoDB"></label>
+        <label>Category<select name="category" required><option value="account">Password / account</option><option value="server">Server / SSH</option><option value="database">Database / MongoDB</option><option value="network">IP / network</option><option value="other">Other</option></select></label>
+        <label>Username<input name="username" maxlength="200" autocomplete="off"></label>
+        <label>Host / IP / server address<input name="host" maxlength="250" autocomplete="off"></label>
+        <label>Port<input name="port" maxlength="20" autocomplete="off"></label>
+        <label>Database name<input name="database" maxlength="200" autocomplete="off"></label>
+        <label>Website / URL<input name="url" maxlength="1000" autocomplete="off"></label>
+        <label>Password / key / secret<input name="secret" type="password" maxlength="3000" autocomplete="new-password"></label>
+        <label class="wide">MongoDB URI / connection string<textarea name="connectionString" maxlength="3000" rows="3" autocomplete="off"></textarea></label>
+        <label class="wide">Notes<textarea name="notes" maxlength="2000" rows="3"></textarea></label>
+        <div class="credential-form-actions wide"><button class="page-button" id="credential-cancel" type="button">Cancel</button><button class="btn g" id="credential-save" type="submit">Save credential</button></div>
+      </form>
+      <div class="card credential-toolbar">
+        <label>Search credentials<input id="credentials-search" type="search" placeholder="Search labels, hosts, and usernames…" autocomplete="off"></label>
+        <label>Sort by<select id="credentials-sort"><option value="label">Label A–Z</option><option value="updated">Recently updated</option></select></label>
+        <p id="credentials-result-count" class="credential-count" aria-live="polite"></p>
+      </div>
+      <div id="credentials-list" class="credential-cards"></div>
+    </div>
   </section>
   <section id="v-clients" class="view" hidden>
     <div class="section-heading"><h1>Client Tracking</h1><button class="btn g" id="client-add-button" type="button">Add client</button></div>
@@ -660,6 +739,8 @@ td.note{color:#344256}
 var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false;
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
+var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
+var credentialListState={search:"",sort:"label"};
 var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
 var reminders=[],reminderNotifications=[],editingReminderId=null,reschedulingReminder=false,cancelingReminderId=null,activeReminderAlertId=null;
 var reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortOrder:"asc"};
@@ -1258,6 +1339,153 @@ function deleteNote(note){
     return clientRequest("/api/notes/"+encodeURIComponent(note.id),{method:"DELETE"},"Could not delete note.").then(load);
   },true);
 }
+function credentialsRequest(url,options,fallback){
+  options=options||{};options.credentials="include";options.headers=Object.assign({},options.headers||{});
+  options.headers["X-Credentials-Vault-Token"]=credentialsVaultToken||"";
+  return apiFetch(url,options).then(function(response){
+    if(response.status===423){
+      return response.json().catch(function(){return{}}).then(function(data){
+        lockCredentialsVault(data.error||"The vault is locked. Unlock it again to continue.",true);
+        throw new Error(data.error||"The vault is locked. Unlock it again to continue.");
+      });
+    }
+    if(!response.ok)return apiError(response,fallback||"Could not access the credentials vault.");
+    return response.status===204?null:response.json();
+  });
+}
+function resetCredentialForm(){
+  var form=$("credential-form");form.reset();form.hidden=true;editingCredentialId=null;
+  $("credential-form-title").textContent="Add credential";$("credential-save").textContent="Save credential";
+}
+function lockCredentialsVault(message,notifyServer){
+  var oldToken=credentialsVaultToken;
+  credentialsVaultToken=null;credentials=[];
+  if(credentialLockTimer){clearTimeout(credentialLockTimer);credentialLockTimer=null}
+  if($("credentials-vault-panel"))$("credentials-vault-panel").hidden=true;
+  if($("credentials-lock-panel"))$("credentials-lock-panel").hidden=false;
+  if($("credentials-unlock-form"))$("credentials-unlock-form").reset();
+  if($("credentials-lock-message")){
+    $("credentials-lock-message").textContent=message||"";
+    $("credentials-lock-message").className="msg "+(message?"ok":"");
+  }
+  if($("credential-message")){$("credential-message").textContent="";$("credential-message").className="msg"}
+  if($("credentials-list"))$("credentials-list").textContent="";
+  if($("credential-form"))resetCredentialForm();
+  if(oldToken&&notifyServer!==false){
+    fetch("/api/credentials/lock",{method:"POST",credentials:"include",headers:{"X-Credentials-Vault-Token":oldToken}}).catch(function(){});
+  }
+}
+function resetCredentialsIdleTimer(){
+  if(!credentialsVaultToken)return;
+  if(credentialLockTimer)clearTimeout(credentialLockTimer);
+  credentialLockTimer=setTimeout(function(){lockCredentialsVault("Vault locked after 15 minutes without activity.",true)},15*60*1000);
+}
+function unlockCredentialsVault(form){
+  var password=form.elements.password.value,button=$("credentials-unlock-button"),message=$("credentials-lock-message");
+  button.disabled=true;button.textContent="Unlocking…";message.textContent="";message.className="msg";
+  fetch("/api/credentials/unlock",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:password})})
+    .then(function(response){return response.json().catch(function(){return{}}).then(function(data){
+      if(response.status===401&&data.error==="Please sign in to continue.")showLogin("Your session expired. Sign in again.",true);
+      if(!response.ok)throw new Error(data.error||"Could not unlock the credentials vault.");return data
+    })})
+    .then(function(data){
+      credentialsVaultToken=data.token;form.reset();message.textContent="Vault unlocked.";message.className="msg ok";
+      $("credentials-lock-panel").hidden=true;$("credentials-vault-panel").hidden=false;
+      resetCredentialsIdleTimer();return loadCredentialRecords();
+    })
+    .catch(function(error){form.reset();message.textContent=error.message||"Could not unlock the credentials vault.";message.className="msg err"})
+    .finally(function(){button.disabled=false;button.textContent="Unlock vault"});
+}
+function loadCredentialRecords(){
+  return credentialsRequest("/api/credentials",{},"Could not load credentials.")
+    .then(function(records){if(!Array.isArray(records))throw new Error("Unexpected credentials response.");credentials=records;renderCredentialList();resetCredentialsIdleTimer();return records})
+    .catch(function(error){
+      if(credentialsVaultToken){$("credential-message").textContent=error.message||"Could not load credentials.";$("credential-message").className="msg err"}
+      throw error;
+    });
+}
+function credentialCategoryLabel(category){
+  return({account:"Password / account",server:"Server / SSH",database:"Database / MongoDB",network:"IP / network",other:"Other"})[category]||"Other";
+}
+function renderCredentialList(){
+  var box=$("credentials-list"),query=credentialListState.search.trim().toLocaleLowerCase();
+  var rows=credentials.filter(function(item){
+    return !query||[item.label,item.category,item.username,item.host,item.port,item.database].join(" ").toLocaleLowerCase().includes(query);
+  });
+  rows.sort(function(a,b){
+    return credentialListState.sort==="updated"
+      ?Date.parse(b.updatedAt)-Date.parse(a.updatedAt)||a.label.localeCompare(b.label)
+      :a.label.localeCompare(b.label);
+  });
+  $("credentials-result-count").textContent="Showing "+rows.length+" of "+credentials.length+" credentials";
+  if(!credentials.length)return empty(box,"No credentials saved yet. Add an entry to get started.");
+  if(!rows.length)return empty(box,"No credentials match your search.");
+  box.textContent="";
+  rows.forEach(function(item){
+    var card=el("article","card credential-card"),header=el("div","credential-card-head");
+    var title=el("h2","",item.label),category=el("span","credential-category",credentialCategoryLabel(item.category));
+    header.append(title,category);
+    var summaryParts=[];
+    if(item.host)summaryParts.push("Host / IP: "+item.host);
+    if(item.port)summaryParts.push("Port: "+item.port);
+    if(item.username)summaryParts.push("Username: "+item.username);
+    if(item.database)summaryParts.push("Database: "+item.database);
+    var summary=el("p","credential-summary",summaryParts.join(" · ")||"No public details added.");
+    var details=el("div","credential-details");details.hidden=true;
+    function addDetail(label,value,isSensitive){
+      if(!value)return;
+      var row=el("p"),name=el("strong","",label+": ");
+      row.appendChild(name);
+      if(isSensitive){var pre=el("pre","",value);row.appendChild(pre)}
+      else row.appendChild(document.createTextNode(value));
+      details.appendChild(row);
+    }
+    function populateDetails(){
+      details.textContent="";
+      addDetail("Username",item.username,false);addDetail("Host / IP",item.host,false);addDetail("Port",item.port,false);
+      addDetail("Database",item.database,false);addDetail("URL",item.url,true);
+      addDetail("Password / key / secret",item.secret,true);addDetail("Connection string",item.connectionString,true);
+      addDetail("Notes",item.notes,true);
+      if(!details.children.length)details.appendChild(el("p","","No additional details saved."));
+    }
+    var actions=el("div","credential-card-actions"),viewButton=el("button","inline-action","View details");
+    viewButton.type="button";viewButton.setAttribute("aria-expanded","false");
+    viewButton.addEventListener("click",function(){
+      details.hidden=!details.hidden;viewButton.textContent=details.hidden?"View details":"Hide details";
+      viewButton.setAttribute("aria-expanded",String(!details.hidden));
+      if(details.hidden)details.textContent="";else populateDetails();
+    });
+    var editButton=el("button","inline-action","Edit");editButton.type="button";editButton.addEventListener("click",function(){editCredential(item)});
+    var deleteButton=el("button","inline-action danger","Delete");deleteButton.type="button";deleteButton.addEventListener("click",function(){deleteCredential(item)});
+    actions.append(viewButton,editButton,deleteButton);
+    card.append(header,summary,details,actions);box.appendChild(card);
+  });
+}
+function editCredential(item){
+  editingCredentialId=item.id;
+  var form=$("credential-form");Object.keys(item).forEach(function(key){if(form.elements[key])form.elements[key].value=item[key]||""});
+  $("credential-form-title").textContent="Edit credential";$("credential-save").textContent="Save changes";form.hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.label.focus();
+}
+function saveCredential(form){
+  var fields={label:form.elements.label.value,category:form.elements.category.value,username:form.elements.username.value,
+    host:form.elements.host.value,port:form.elements.port.value,database:form.elements.database.value,url:form.elements.url.value,
+    connectionString:form.elements.connectionString.value,secret:form.elements.secret.value,notes:form.elements.notes.value};
+  if(!fields.label.trim())return;
+  var editing=Boolean(editingCredentialId),button=$("credential-save");button.disabled=true;button.textContent=editing?"Saving…":"Encrypting…";
+  credentialsRequest(editing?"/api/credentials/"+encodeURIComponent(editingCredentialId):"/api/credentials",{
+    method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(fields)
+  },"Could not save credential.")
+    .then(function(){resetCredentialForm();$("credential-message").textContent=editing?"Credential updated and encrypted.":"Credential encrypted and saved."; $("credential-message").className="msg ok";return loadCredentialRecords()})
+    .catch(function(error){if(credentialsVaultToken){$("credential-message").textContent=error.message||"Could not save credential.";$("credential-message").className="msg err"}})
+    .finally(function(){button.disabled=false;button.textContent=editingCredentialId?"Save changes":"Save credential"});
+}
+function deleteCredential(item){
+  openDialog("Delete credential permanently?","Permanently remove the encrypted entry “"+item.label+"”? Its contents cannot be restored.","Delete permanently",function(){
+    return credentialsRequest("/api/credentials/"+encodeURIComponent(item.id),{method:"DELETE"},"Could not delete credential.")
+      .then(function(){return loadCredentialRecords()});
+  },true);
+}
 function deleteDocument(record,button){
   openDialog("Delete document permanently?","Delete “"+record.title+"” and its PDF? This cannot be undone. A short audit summary will remain.","Delete permanently",function(){
     button.disabled=true;
@@ -1564,7 +1792,7 @@ function render(){
     var deletedPage=deletedRecords.slice((historyPages.permanentDeletions-1)*pageSize,historyPages.permanentDeletions*pageSize);
     table(recordDeletionBox,deletedPage,[
       {h:"Deleted at",cell:function(td,item){var date=new Date(item.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(item.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
-       {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes"})[item.recordType]||"Record"}},
+        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",credential:"Credential"})[item.recordType]||"Record"}},
       {h:"Record",cls:"note",cell:function(td,item){td.textContent=item.summary}},
       {h:"Details",cls:"note",cell:function(td,item){td.textContent=item.details||"—"}},
       {h:"Amount",num:true,cell:function(td,item){td.textContent=item.amount==null?"—":money(item.amount)}}
@@ -1579,14 +1807,17 @@ function render(){
   processReminderAlerts();
 }
 function show(v){
-  if(!["dashboard","deposit","expense","notes","clients","documents","reminders","notifications"].includes(v))v="dashboard";
+  if(!["dashboard","deposit","expense","notes","clients","documents","credentials","reminders","notifications"].includes(v))v="dashboard";
+  if(v==="credentials"||activeView==="credentials")lockCredentialsVault("",true);
   document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
+  activeView=v;
   if(v==="notifications")updatePushStatus();
 }
 function showLogin(message,isError){
   stopReminderAlert();
+  lockCredentialsVault("",true);
   $("tracker-app").hidden=true;$("login-screen").hidden=false;
   $("login-message").textContent=message||"";
   $("login-message").className="msg "+(isError?"err":message?"ok":"");
@@ -1594,7 +1825,7 @@ function showLogin(message,isError){
 }
 function showTracker(){
   $("login-screen").hidden=true;$("tracker-app").hidden=false;
-  var h=location.hash.slice(1);show(["dashboard","deposit","expense","notes","clients","documents","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
+  var h=location.hash.slice(1);show(["dashboard","deposit","expense","notes","clients","documents","credentials","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
   triggerDateOnlyReminders().catch(function(error){$("reminder-message").textContent=error.message||"Could not check date-only reminders."; $("reminder-message").className="msg err"}).finally(function(){load()});
   updatePushStatus();
 }
@@ -1686,6 +1917,28 @@ $("notes-search").addEventListener("input",function(event){noteListState.search=
 $("notes-sort").addEventListener("change",function(event){noteListState.sort=event.currentTarget.value;renderNotes()});
 $("notes-filter-reset").addEventListener("click",function(){
   noteListState={search:"",sort:"oldest"};$("notes-search").value="";$("notes-sort").value="oldest";renderNotes();
+});
+$("credentials-unlock-form").addEventListener("submit",function(event){event.preventDefault();unlockCredentialsVault(event.currentTarget)});
+$("credential-lock-button").addEventListener("click",function(){lockCredentialsVault("Vault locked.",true)});
+$("credential-add-button").addEventListener("click",function(){
+  resetCredentialForm();$("credential-message").textContent="";$("credential-message").className="msg";
+  $("credential-form").hidden=false;$("credential-form").scrollIntoView({behavior:"smooth",block:"start"});$("credential-form").elements.label.focus();
+});
+$("credential-cancel").addEventListener("click",resetCredentialForm);
+$("credential-form").addEventListener("submit",function(event){event.preventDefault();saveCredential(event.currentTarget)});
+$("credentials-search").addEventListener("input",function(event){credentialListState.search=event.currentTarget.value;renderCredentialList()});
+$("credentials-sort").addEventListener("change",function(event){credentialListState.sort=event.currentTarget.value;renderCredentialList()});
+["pointerdown","keydown","input","change"].forEach(function(type){
+  $("credentials-vault-panel").addEventListener(type,function(){resetCredentialsIdleTimer()});
+});
+window.addEventListener("pagehide",function(){
+  if(!credentialsVaultToken)return;
+  var token=credentialsVaultToken;credentialsVaultToken=null;
+  if(credentialLockTimer)clearTimeout(credentialLockTimer);
+  var sent=navigator.sendBeacon&&navigator.sendBeacon("/api/credentials/lock",new Blob([JSON.stringify({token:token})],{type:"application/json"}));
+  if(!sent){
+    fetch("/api/credentials/lock",{method:"POST",credentials:"include",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({token:token})}).catch(function(){});
+  }
 });
 $("reminder-add-button").addEventListener("click",function(){
   resetReminderForm();$("reminder-message").textContent="";$("reminder-message").className="msg";

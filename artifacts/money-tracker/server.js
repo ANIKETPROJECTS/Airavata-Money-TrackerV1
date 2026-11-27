@@ -1,5 +1,5 @@
 import express from 'express';
-import { createECDH, createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createECDH, createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, createWriteStream, mkdirSync, unlinkSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -19,8 +19,12 @@ const app = express();
 const trackerUserId = process.env.TRACKER_USER_ID;
 const trackerPassword = process.env.TRACKER_PASSWORD;
 const sessionSecret = process.env.SESSION_SECRET;
-for (const key of ['TRACKER_USER_ID', 'TRACKER_PASSWORD', 'SESSION_SECRET']) {
+const credentialsVaultPassword = process.env.CREDENTIALS_VAULT_PASSWORD;
+for (const key of ['TRACKER_USER_ID', 'TRACKER_PASSWORD', 'SESSION_SECRET', 'CREDENTIALS_VAULT_PASSWORD']) {
   if (!process.env[key]) throw new Error(`Required Replit Secret ${key} is missing.`);
+}
+if (Buffer.byteLength(credentialsVaultPassword) < 16) {
+  throw new Error('Required Replit Secret CREDENTIALS_VAULT_PASSWORD must be at least 16 characters.');
 }
 const vapidKeys = deriveVapidKeys(sessionSecret);
 webPush.setVapidDetails(vapidSubject(), vapidKeys.publicKey, vapidKeys.privateKey);
@@ -28,6 +32,9 @@ const sessionLifetimeMs = 12 * 60 * 60 * 1000;
 const sessionCookie = 'airavata_tracker_session';
 const activeSessions = new Map();
 const loginAttempts = new Map();
+const credentialsVaultUnlocks = new Map();
+const credentialsVaultAttempts = new Map();
+const credentialsVaultLifetimeMs = 30 * 60 * 1000;
 const loginWindowMs = 15 * 60 * 1000;
 const maxLoginAttempts = 10;
 app.disable('x-powered-by');
@@ -296,7 +303,84 @@ function taskNoteFields(body) {
   return { content };
 }
 
-const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note'];
+const credentialCategories = ['account', 'server', 'database', 'network', 'other'];
+function credentialFields(body) {
+  if (!body || typeof body !== 'object') return null;
+  const text = (key, maxLength, trim = true) => {
+    if (body[key] === undefined || body[key] === null) return '';
+    if (typeof body[key] !== 'string' || body[key].length > maxLength) return null;
+    return trim ? body[key].trim() : body[key];
+  };
+  const label = text('label', 120);
+  const category = body.category;
+  const username = text('username', 200);
+  const host = text('host', 250);
+  const port = text('port', 20);
+  const database = text('database', 200);
+  const url = text('url', 1000);
+  const connectionString = text('connectionString', 3000, false);
+  const secret = text('secret', 3000, false);
+  const notes = text('notes', 2000, false);
+  if (!label || !credentialCategories.includes(category)
+      || [username, host, port, database, url, connectionString, secret, notes].some(value => value === null)) return null;
+  return { label, category, username, host, port, database, url, connectionString, secret, notes };
+}
+
+function validCredentialPayload(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const fields = credentialFields(value);
+  return Boolean(fields && Object.keys(fields).every(key => fields[key] === value[key]));
+}
+
+function validBase64Url(value, expectedBytes) {
+  if (typeof value !== 'string' || !value) return false;
+  const decoded = Buffer.from(value, 'base64url');
+  return decoded.length === expectedBytes && decoded.toString('base64url') === value;
+}
+
+function validCredentialEnvelope(record) {
+  return Boolean(record && typeof record === 'object'
+    && typeof record.id === 'string' && record.id.length > 0 && record.id.length <= 100
+    && validBase64Url(record.iv, 12)
+    && validBase64Url(record.tag, 16)
+    && typeof record.ciphertext === 'string' && record.ciphertext.length > 0 && record.ciphertext.length <= 50000
+    && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt))
+    && typeof record.updatedAt === 'string' && Number.isFinite(Date.parse(record.updatedAt)));
+}
+
+function validVaultSalt(value) {
+  return validBase64Url(value, 16);
+}
+
+function deriveCredentialsVaultKey(password, salt) {
+  return scryptSync(password, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+}
+
+function encryptCredential(fields, key, id = randomUUID(), createdAt = new Date().toISOString()) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(id, 'utf8'));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(fields), 'utf8'), cipher.final()]);
+  return {
+    id, iv: iv.toString('base64url'), tag: cipher.getAuthTag().toString('base64url'),
+    ciphertext: ciphertext.toString('base64url'), createdAt, updatedAt: new Date().toISOString()
+  };
+}
+
+function decryptCredential(record, key) {
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(record.iv, 'base64url'));
+  decipher.setAAD(Buffer.from(record.id, 'utf8'));
+  decipher.setAuthTag(Buffer.from(record.tag, 'base64url'));
+  const plaintext = Buffer.concat([
+    decipher.update(Buffer.from(record.ciphertext, 'base64url')),
+    decipher.final()
+  ]).toString('utf8');
+  const payload = JSON.parse(plaintext);
+  if (!validCredentialPayload(payload)) throw new Error('Invalid vault entry.');
+  return { id: record.id, ...payload, createdAt: record.createdAt, updatedAt: record.updatedAt };
+}
+
+const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'credential'];
 function validPermanentDeletion(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && permanentDeletionTypes.includes(record.recordType)
@@ -320,7 +404,7 @@ function readStore() {
   // to the combined format on the next add/delete without losing entries.
   const store = Array.isArray(data) ? {
     entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [],
-    reminders: [], notifications: [], pushSubscriptions: [], notes: []
+    reminders: [], notifications: [], pushSubscriptions: [], notes: [], credentialsVaultSalt: '', credentials: []
   } : {
     ...data,
     recordDeletionLog: data.recordDeletionLog || [],
@@ -329,13 +413,19 @@ function readStore() {
     reminders: data.reminders || [],
     notifications: data.notifications || [],
     pushSubscriptions: data.pushSubscriptions || [],
-    notes: data.notes || []
+    notes: data.notes || [],
+    credentialsVaultSalt: data.credentialsVaultSalt || '',
+    credentials: data.credentials || []
   };
   if (!store || !Array.isArray(store.entries) || !Array.isArray(store.deletionLog)
       || !Array.isArray(store.recordDeletionLog)
       || !Array.isArray(store.clients) || !Array.isArray(store.documents)
       || !Array.isArray(store.reminders) || !Array.isArray(store.notifications) || !Array.isArray(store.pushSubscriptions)
-      || !Array.isArray(store.notes)
+      || !Array.isArray(store.notes) || !Array.isArray(store.credentials)
+      || (store.credentialsVaultSalt !== '' && !validVaultSalt(store.credentialsVaultSalt))
+      || (store.credentials.length > 0 && !validVaultSalt(store.credentialsVaultSalt))
+      || store.credentials.some(item => !validCredentialEnvelope(item))
+      || new Set(store.credentials.map(item => item.id)).size !== store.credentials.length
       || store.entries.some(e => !valid(e) || typeof e.id !== 'string')
       || new Set(store.entries.map(e => e.id)).size !== store.entries.length
       || store.deletionLog.some(item => !item || typeof item.id !== 'string'
@@ -357,7 +447,7 @@ function readStore() {
       || new Set(store.pushSubscriptions.map(subscription => subscription.endpoint)).size !== store.pushSubscriptions.length
       || store.notes.some(note => !validTaskNote(note))
       || new Set(store.notes.map(note => note.id)).size !== store.notes.length) {
-    throw new Error('data.json must contain valid entries, deletion history, client records, document records, reminders, and notes.');
+    throw new Error('data.json must contain valid tracker records and encrypted credentials.');
   }
   return store;
 }
@@ -731,6 +821,25 @@ function requireLogin(req, res, next) {
   next();
 }
 
+function clearCredentialsVaultUnlock(token) {
+  const unlocked = credentialsVaultUnlocks.get(token);
+  if (unlocked) unlocked.key.fill(0);
+  credentialsVaultUnlocks.delete(token);
+}
+
+function requireCredentialsVaultUnlock(req, res, next) {
+  const token = req.get('x-credentials-vault-token') || '';
+  const session = readSession(req);
+  const unlocked = credentialsVaultUnlocks.get(token);
+  if (!session || !unlocked || unlocked.sessionId !== session.id || unlocked.expiresAt <= Date.now()) {
+    if (unlocked && unlocked.expiresAt <= Date.now()) clearCredentialsVaultUnlock(token);
+    return res.status(423).json({ error: 'The Credentials vault is locked. Unlock it again to continue.' });
+  }
+  unlocked.expiresAt = Date.now() + credentialsVaultLifetimeMs;
+  req.credentialsVaultKey = unlocked.key;
+  next();
+}
+
 app.get('/api/auth/session', (req, res) => {
   res.json({ authenticated: hasValidSession(req) });
 });
@@ -774,7 +883,15 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/logout', (req, res) => {
   const session = readSession(req);
-  if (session) activeSessions.delete(session.id);
+  if (session) {
+    activeSessions.delete(session.id);
+    for (const [token, unlocked] of credentialsVaultUnlocks) {
+      if (unlocked.sessionId === session.id) clearCredentialsVaultUnlock(token);
+    }
+    for (const key of credentialsVaultAttempts.keys()) {
+      if (key.startsWith(`${session.id}:`)) credentialsVaultAttempts.delete(key);
+    }
+  }
   const secure = isSecureRequest(req);
   res.setHeader('Set-Cookie', `${sessionCookie}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secure ? '; Secure' : ''}`);
   res.status(204).end();
@@ -1122,6 +1239,91 @@ app.delete('/api/notes/:id', (req, res) => {
   if (index < 0) return res.status(404).json({ error: 'Note not found.' });
   const [note] = store.notes.splice(index, 1);
   logPermanentDeletion(store, 'note', note.id, 'Task/Notes entry', null, 'Task/Notes');
+  save(store);
+  res.status(204).end();
+});
+
+app.use('/api/credentials', requireLogin);
+app.post('/api/credentials/unlock', (req, res) => {
+  const session = readSession(req);
+  const key = `${session.id}:${req.socket.remoteAddress || 'unknown'}`;
+  const now = Date.now();
+  let attempts = credentialsVaultAttempts.get(key);
+  if (!attempts || now - attempts.startedAt >= loginWindowMs) {
+    attempts = { startedAt: now, count: 0 };
+    credentialsVaultAttempts.set(key, attempts);
+  }
+  if (attempts.count >= maxLoginAttempts) {
+    res.setHeader('Retry-After', String(Math.ceil((attempts.startedAt + loginWindowMs - now) / 1000)));
+    return res.status(429).json({ error: 'Too many vault unlock attempts. Try again in 15 minutes.' });
+  }
+  const password = typeof req.body?.password === 'string' && req.body.password.length <= 512
+    ? req.body.password
+    : '';
+  if (!constantTimeTextEqual(password, credentialsVaultPassword)) {
+    attempts.count += 1;
+    return res.status(401).json({ error: 'Incorrect vault password.' });
+  }
+  credentialsVaultAttempts.delete(key);
+  for (const [token, unlocked] of credentialsVaultUnlocks) {
+    if (unlocked.expiresAt <= now || unlocked.sessionId === session.id) clearCredentialsVaultUnlock(token);
+  }
+  const store = readStore();
+  if (!store.credentialsVaultSalt) {
+    store.credentialsVaultSalt = randomBytes(16).toString('base64url');
+    save(store);
+  }
+  const vaultKey = deriveCredentialsVaultKey(password, Buffer.from(store.credentialsVaultSalt, 'base64url'));
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = now + credentialsVaultLifetimeMs;
+  credentialsVaultUnlocks.set(token, { sessionId: session.id, key: vaultKey, expiresAt });
+  res.json({ token, expiresAt });
+});
+app.post('/api/credentials/lock', (req, res) => {
+  const session = readSession(req);
+  const token = req.get('x-credentials-vault-token')
+    || (typeof req.body?.token === 'string' ? req.body.token : '');
+  const unlocked = credentialsVaultUnlocks.get(token);
+  if (unlocked && unlocked.sessionId === session.id) clearCredentialsVaultUnlock(token);
+  res.status(204).end();
+});
+app.use('/api/credentials', requireCredentialsVaultUnlock);
+app.get('/api/credentials', (req, res) => {
+  try {
+    const store = readStore();
+    res.json(store.credentials.map(record => decryptCredential(record, req.credentialsVaultKey)));
+  } catch {
+    clearCredentialsVaultUnlock(req.get('x-credentials-vault-token') || '');
+    res.status(500).json({ error: 'A saved credential could not be decrypted. Check that the vault password secret has not changed.' });
+  }
+});
+app.post('/api/credentials', (req, res) => {
+  const fields = credentialFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Enter a label, choose a category, and keep each field within its limit.' });
+  const store = readStore();
+  const now = new Date().toISOString();
+  const record = encryptCredential(fields, req.credentialsVaultKey, randomUUID(), now);
+  store.credentials.push(record);
+  save(store);
+  res.status(201).json({ id: record.id, ...fields, createdAt: record.createdAt, updatedAt: record.updatedAt });
+});
+app.put('/api/credentials/:id', (req, res) => {
+  const fields = credentialFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Enter a label, choose a category, and keep each field within its limit.' });
+  const store = readStore();
+  const record = store.credentials.find(item => item.id === req.params.id);
+  if (!record) return res.status(404).json({ error: 'Credential entry not found.' });
+  const updated = encryptCredential(fields, req.credentialsVaultKey, record.id, record.createdAt);
+  store.credentials[store.credentials.indexOf(record)] = updated;
+  save(store);
+  res.json({ id: updated.id, ...fields, createdAt: updated.createdAt, updatedAt: updated.updatedAt });
+});
+app.delete('/api/credentials/:id', (req, res) => {
+  const store = readStore();
+  const index = store.credentials.findIndex(item => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'Credential entry not found.' });
+  const [record] = store.credentials.splice(index, 1);
+  logPermanentDeletion(store, 'credential', record.id, 'Credential entry', null, 'Credentials vault');
   save(store);
   res.status(204).end();
 });

@@ -19,3 +19,9 @@ Reminder behavior: date-only reminders alert on the next app open on or after th
 **Why:** The user selected these reminder timing and delivery behaviors.
 
 **How to apply:** Keep the date-only trigger on app open, offer explicit browser-push enrollment for timed reminders, and do not imply custom audio can play after the page is closed.
+
+Credentials vault: the user chose a separate vault password managed through Replit Secrets. Encrypt every credential field at rest, never include credential contents in logs or deletion summaries, and require a vault unlock before returning plaintext.
+
+**Why:** The user requested an additional password barrier for stored account, server, network, and database credentials.
+
+**How to apply:** Keep vault encryption independent from the app login; losing or changing the vault password without re-encrypting makes existing entries unrecoverable.
