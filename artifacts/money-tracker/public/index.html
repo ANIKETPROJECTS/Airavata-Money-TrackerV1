@@ -76,7 +76,7 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .modal-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#15201dc2;cursor:default}
 .dialog-panel{position:relative;width:min(100%,440px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 24px 70px #0004;animation:f .16s ease}
 .dialog-panel h2{margin:0 0 8px;font-size:20px}
-.dialog-message{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.dialog-message{margin:0;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .dialog-button.primary{background:var(--green);color:white;border-color:var(--green);font-weight:650}
 .dialog-button.danger{background:var(--red);color:white;border-color:var(--red);font-weight:650}
@@ -198,9 +198,12 @@ form .notef,form .btn{grid-column:1/-1}
     </div>
     <h2>Latest activity</h2>
     <div class="card" id="d-list"></div>
-    <h2>Deletion log</h2>
-    <p class="label log-caption">Deleted entries are retained with the date they were removed.</p>
+    <h2>Earlier entry deletions</h2>
+    <p class="label log-caption">Previously deleted ledger entries remain available here with their original details and revert option.</p>
     <div class="card list" id="deleted-list"></div>
+    <h2>Permanent deletion log</h2>
+    <p class="label log-caption">Newly deleted records are removed after confirmation; this log keeps only a short audit summary.</p>
+    <div class="card list" id="record-deleted-list"></div>
   </section>
 
   <section id="v-deposit" class="view" hidden></section>
@@ -355,10 +358,10 @@ form .notef,form .btn{grid-column:1/-1}
 <script>
 (function(){
 "use strict";
-var entries=[],deletedEntries=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
+var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false;
 var editingEntryId=null,editingEntryType=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
-var historyPages={deposit:1,expense:1,deletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
+var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 function money(n){return fmt.format(n)}
 function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
@@ -449,7 +452,7 @@ function saveEntry(type,f,date,amount,note){
   .finally(function(){btn.disabled=false;btn.textContent=editing&&!editingEntryId?(type==="deposit"?"Add deposit":"Add expense"):orig});
 }
 function del(id,btn,note){
-  openDialog("Delete this entry?","Delete “"+note+"”? This cannot be undone.","Delete entry",function(){
+  openDialog("Delete this entry permanently?","Delete “"+note+"” from the active ledger? A short audit summary will remain; the original entry cannot be restored.","Delete permanently",function(){
     btn.disabled=true;btn.textContent="Deleting…";
     return apiFetch("/api/entries/"+encodeURIComponent(id),{method:"DELETE",credentials:"include"})
     .then(function(r){if(r.status!==204&&!r.ok)throw new Error("Could not delete ("+r.status+")");return load()})
@@ -472,10 +475,11 @@ function load(){
     apiFetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}}),
     apiFetch("/api/entries/deletions",{credentials:"include",headers:{Accept:"application/json"}}),
     apiFetch("/api/clients",{credentials:"include",headers:{Accept:"application/json"}}),
-    apiFetch("/api/documents",{credentials:"include",headers:{Accept:"application/json"}})
+    apiFetch("/api/documents",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/deletions",{credentials:"include",headers:{Accept:"application/json"}})
   ])
   .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load money history ("+r.status+")");return r.json()}))})
-  .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1])||!Array.isArray(data[2])||!Array.isArray(data[3]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];loaded=true;loadError=null})
+  .then(function(data){if(!Array.isArray(data[0])||!Array.isArray(data[1])||!Array.isArray(data[2])||!Array.isArray(data[3])||!Array.isArray(data[4]))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];deletedRecords=data[4];loaded=true;loadError=null})
   .catch(function(e){loadError=e.message||"Could not load entries."})
   .finally(function(){loading=false;render()});
 }
@@ -500,6 +504,7 @@ function addPagination(box,type,total){
 }
 function typePill(td,e){var d=e.type==="deposit";td.appendChild(el("span","pill "+(d?"g":"r"),d?"Deposit":"Expense"))}
 function amtCell(td,e){var d=e.type==="deposit";td.className="num "+(d?"g":"r");td.textContent=(d?"+ ":"− ")+money(Number(e.amount))}
+function viewEntry(entry){openDialog((entry.type==="deposit"?"Deposit":"Expense")+" details","Date: "+fmtDate(entry.date)+"\nAmount: "+money(entry.amount)+"\nNote: "+(entry.note||"—"),"Close")}
 function ordered(){var arr=entries.map(function(e,i){return{e:e,i:i}});arr.sort(function(a,b){return a.e.date<b.e.date?-1:a.e.date>b.e.date?1:a.i-b.i});return arr}
 function currentMonth(){return today().slice(0,7)}
 function monthLabel(value){var d=new Date(value+"-01T00:00:00Z");return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}
@@ -530,7 +535,7 @@ function renderClients(){
   box.hidden=Boolean(client)&&!clientEditorOpen;detail.hidden=!client||clientEditorOpen;
   if(!client){
     if(!clients.length)return empty(box,"No clients yet. Add a client to track payment cycles and invoices.");
-    table(box,clients,[{h:"Client",cell:function(td,c){td.textContent=c.name}},{h:"Product / service",cell:function(td,c){td.textContent=c.productService||"—"}},{h:"Cycle",cell:function(td,c){td.textContent=cycleLabel(c.paymentCycle)}},{h:"Started",cell:function(td,c){td.textContent=fmtDate(c.startedOn)}},{h:"Expected",num:true,cell:function(td,c){td.textContent=money(c.expectedAmount)}},{h:"Payment status note",cell:function(td,c){td.textContent=c.paymentStatusNote||"—"}},{h:"",num:true,cell:function(td,c){var b=el("button","page-button","Open");b.type="button";b.addEventListener("click",function(){selectedClientId=c.id;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});td.appendChild(b)}}]);
+    table(box,clients,[{h:"Client",cell:function(td,c){td.textContent=c.name}},{h:"Product / service",cell:function(td,c){td.textContent=c.productService||"—"}},{h:"Cycle",cell:function(td,c){td.textContent=cycleLabel(c.paymentCycle)}},{h:"Started",cell:function(td,c){td.textContent=fmtDate(c.startedOn)}},{h:"Expected",num:true,cell:function(td,c){td.textContent=money(c.expectedAmount)}},{h:"Payment status note",cell:function(td,c){td.textContent=c.paymentStatusNote||"—"}},{h:"Actions",num:true,cell:function(td,c){var view=el("button","inline-action","View"),remove=el("button","inline-action danger","Delete");view.type=remove.type="button";view.addEventListener("click",function(){selectedClientId=c.id;historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});remove.addEventListener("click",function(){deleteClient(c)});td.append(view,remove)}}]);
     return;
   }
   var profile=$("client-profile");profile.textContent="";
@@ -565,8 +570,10 @@ function renderClientPayments(client){
     {h:"Reason for difference",cls:"note",cell:function(td,p){td.textContent=p.reason||"—"}},
     {h:"Amount",num:true,cell:function(td,p){td.className="num g";td.textContent=money(p.amount)}},
     {h:"Actions",num:true,cell:function(td,p){
-      var edit=el("button","inline-action","Edit");edit.type="button";edit.addEventListener("click",function(){editClientPayment(p)});
-      td.appendChild(edit);
+      var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");
+      view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewClientPayment(p)});
+      edit.addEventListener("click",function(){editClientPayment(p)});remove.addEventListener("click",function(){deleteClientPayment(client,p,remove)});
+      td.append(view,edit,remove);
       if(p.adjustments&&p.adjustments.length){var changes=el("button","inline-action","Changes");changes.type="button";changes.addEventListener("click",function(){showPaymentChanges(p)});td.appendChild(changes)}
     }}
   ]);
@@ -583,9 +590,10 @@ function renderClientInvoices(client){
     {h:"Amount",num:true,cell:function(td,i){td.textContent=money(i.amount)}},
     {h:"Status",cell:function(td,i){var label=i.cleared?"Cleared":i.sent?"Sent":"Draft";td.appendChild(el("span","status-pill "+(i.cleared?"cleared":i.sent?"sent":"draft"),label));if(i.clearedAt)td.appendChild(el("small","client-meta"," "+fmtDate(i.clearedAt)))}},
     {h:"Actions",num:true,cell:function(td,i){
-      var edit=el("button","inline-action","Edit"),action=i.cleared?"Undo cleared":i.sent?"Mark cleared":"Mark sent",button=el("button","inline-action",action);edit.type=button.type="button";
+      var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),action=i.cleared?"Undo cleared":i.sent?"Mark cleared":"Mark sent",button=el("button","inline-action",action),remove=el("button","inline-action danger","Delete");view.type=edit.type=button.type=remove.type="button";
+      view.addEventListener("click",function(){viewClientInvoice(i)});
       edit.addEventListener("click",function(){editClientInvoice(i)});
-      button.addEventListener("click",function(){updateInvoice(client,i,button)});td.append(edit,button);
+      button.addEventListener("click",function(){updateInvoice(client,i,button)});remove.addEventListener("click",function(){deleteClientInvoice(client,i,remove)});td.append(view,edit,button,remove);
     }}
   ]);
   addPagination(box,"clientInvoices",rows.length);
@@ -610,8 +618,18 @@ function renderDocuments(){
     {h:"Date",cell:function(td,d){td.textContent=d.issueDate?fmtDate(d.issueDate):fmtDate(d.createdAt.slice(0,10))}},
     {h:"Amount",num:true,cell:function(td,d){td.textContent=d.amount==null?"—":money(d.amount)}},
     {h:"Source",cell:function(td,d){td.appendChild(el("span","source-label",d.source==="uploaded"?"Uploaded":"Generated"))}},
-    {h:"Actions",num:true,cell:function(td,d){var a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit");a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.type="button";edit.addEventListener("click",function(){editDocument(d)});td.append(a,edit)}}
+    {h:"Actions",num:true,cell:function(td,d){var view=el("button","inline-action","View"),a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewDocumentDetails(d)});a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.addEventListener("click",function(){editDocument(d)});remove.addEventListener("click",function(){deleteDocument(d,remove)});td.append(view,a,edit,remove)}}
   ]);
+}
+function viewDocumentDetails(record){
+  openDialog("Document details",(record.demo?"SAMPLE — NOT FOR PAYMENT\n":"")+"Type: "+documentTypeLabel(record.type)+"\nTitle: "+record.title+"\nNumber: "+(record.number||"—")+"\nClient: "+(record.clientName||"—")+"\nDate: "+(record.issueDate?fmtDate(record.issueDate):fmtDate(record.createdAt.slice(0,10)))+"\nAmount: "+(record.amount==null?"—":money(record.amount))+"\nSource: "+(record.source==="uploaded"?"Uploaded PDF":"Generated PDF")+"\nNote: "+(record.note||"—"),"Close");
+}
+function deleteDocument(record,button){
+  openDialog("Delete document permanently?","Delete “"+record.title+"” and its PDF? This cannot be undone. A short audit summary will remain.","Delete permanently",function(){
+    button.disabled=true;
+    return clientRequest("/api/documents/"+encodeURIComponent(record.id),{method:"DELETE"},"Could not delete document.")
+      .then(refreshClientData).catch(function(error){button.disabled=false;throw error});
+  },true);
 }
 function resetDocumentForm(){
   editingDocumentId=null;
@@ -665,6 +683,26 @@ function clientRequest(url,options,fallback){
   return apiFetch(url,options).then(function(response){if(!response.ok)return apiError(response,fallback);return response.status===204?null:response.json()});
 }
 function refreshClientData(){return load()}
+function viewClientPayment(payment){
+  openDialog("Payment details","Paid on: "+fmtDate(payment.date)+"\nMonths: "+periodLabel(payment.periodStart,payment.periodEnd)+"\nAmount: "+money(payment.amount)+"\nNote: "+(payment.note||"—")+"\nReason: "+(payment.reason||"—")+"\nAdjustments: "+((payment.adjustments||[]).length),"Close");
+}
+function deleteClientPayment(client,payment,button){
+  openDialog("Delete payment permanently?","Remove "+money(payment.amount)+" for "+periodLabel(payment.periodStart,payment.periodEnd)+" from "+client.name+"? A short audit summary remains; the payment cannot be restored.","Delete permanently",function(){
+    button.disabled=true;
+    return clientRequest("/api/clients/"+encodeURIComponent(client.id)+"/payments/"+encodeURIComponent(payment.id),{method:"DELETE"},"Could not delete payment.")
+      .then(refreshClientData).catch(function(error){button.disabled=false;throw error});
+  },true);
+}
+function viewClientInvoice(invoice){
+  openDialog("Client invoice details","Issued: "+fmtDate(invoice.issuedOn)+"\nMonths: "+periodLabel(invoice.periodStart,invoice.periodEnd)+"\nAmount: "+money(invoice.amount)+"\nReference: "+(invoice.reference||"—")+"\nStatus: "+(invoice.cleared?"Cleared":invoice.sent?"Sent":"Draft")+"\nSent date: "+(invoice.sentAt?fmtDate(invoice.sentAt):"—")+"\nCleared date: "+(invoice.clearedAt?fmtDate(invoice.clearedAt):"—"),"Close");
+}
+function deleteClientInvoice(client,invoice,button){
+  openDialog("Delete client invoice permanently?","Remove the "+periodLabel(invoice.periodStart,invoice.periodEnd)+" invoice for "+client.name+"? A short audit summary remains; the invoice record cannot be restored.","Delete permanently",function(){
+    button.disabled=true;
+    return clientRequest("/api/clients/"+encodeURIComponent(client.id)+"/invoices/"+encodeURIComponent(invoice.id),{method:"DELETE"},"Could not delete client invoice.")
+      .then(refreshClientData).catch(function(error){button.disabled=false;throw error});
+  },true);
+}
 function editClient(client){
   resetPaymentEditor();resetClientInvoiceEditor();
   var form=$("client-form");editingClientId=client.id;clientEditorOpen=true;form.reset();form.elements.name.value=client.name;form.elements.email.value=client.email;
@@ -676,8 +714,8 @@ function editClient(client){
   form.hidden=false;$("client-detail").hidden=true;form.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function deleteClient(client){
-  if(client.payments.length||client.invoices.length)return openDialog("Client history is protected","This client already has payment or invoice records, so the client cannot be deleted. This keeps the history available.","Got it");
-  openDialog("Delete this client?","Delete "+client.name+"? This client has no payment or invoice history.","Delete client",function(){
+  if(client.payments.length||client.invoices.length||documents.some(function(doc){return doc.clientId===client.id}))return openDialog("Client history is protected","Delete this client's payment, invoice, and linked document records first. The client will remain until those records are removed.","Got it");
+  openDialog("Delete this client permanently?","Delete "+client.name+"? A short audit summary will remain, but the client profile cannot be restored.","Delete permanently",function(){
     return clientRequest("/api/clients/"+encodeURIComponent(client.id),{method:"DELETE"},"Could not delete client.")
       .then(function(){selectedClientId=null;return refreshClientData()});
   },true);
@@ -848,7 +886,7 @@ function uploadOldInvoice(form){
 function render(){
   $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
   var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list"),$("deleted-list")];
-  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));return}
+  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Entries could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));return}
   $("d-bal").textContent=money(T.bal);
   $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
   $("v-deposit").querySelector(".total").textContent=money(T.dep);
@@ -857,13 +895,13 @@ function render(){
   var dateCell=function(td,o){td.textContent=fmtDate((o.e||o).date);td.style.whiteSpace="nowrap"};
   var noteCell=function(td,o){td.textContent=(o.e||o).note||"—"};
   if(!entries.length)empty(boxes[0],"No activity yet. Add a deposit to get started.");
-  else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"",num:true,cell:function(td,o){var b=el("button","inline-action","Edit");b.type="button";b.addEventListener("click",function(){editEntry(o.e)});td.appendChild(b)}}]);
+  else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Actions",num:true,cell:function(td,o){var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewEntry(o.e)});edit.addEventListener("click",function(){editEntry(o.e)});remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(view,edit,remove)}}]);
   ["deposit","expense"].forEach(function(t,k){
     var list=newest.filter(function(o){return o.e.type===t}),box=boxes[1+k];
     if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":"No expenses recorded yet.");
     historyPages[t]=Math.min(historyPages[t],Math.max(1,Math.ceil(list.length/pageSize)));
     var pageRows=list.slice((historyPages[t]-1)*pageSize,historyPages[t]*pageSize);
-    table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"",num:true,cell:function(td,o){var edit=el("button","inline-action","Edit"),remove=el("button","del","Delete");edit.type=remove.type="button";edit.addEventListener("click",function(){editEntry(o.e)});remove.setAttribute("aria-label","Delete entry "+String(o.e.id));remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(edit,remove)}}]);
+    table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Actions",num:true,cell:function(td,o){var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewEntry(o.e)});edit.addEventListener("click",function(){editEntry(o.e)});remove.setAttribute("aria-label","Delete entry "+String(o.e.id));remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(view,edit,remove)}}]);
     addPagination(box,t,list.length);
   });
   var deletionBox=boxes[3];
@@ -884,6 +922,20 @@ function render(){
       }}
     ]);
     addPagination(deletionBox,"deletions",deletedEntries.length);
+  }
+  var recordDeletionBox=$("record-deleted-list");
+  if(!deletedRecords.length)empty(recordDeletionBox,"No permanent deletions yet.");
+  else{
+    historyPages.permanentDeletions=Math.min(historyPages.permanentDeletions,Math.max(1,Math.ceil(deletedRecords.length/pageSize)));
+    var deletedPage=deletedRecords.slice((historyPages.permanentDeletions-1)*pageSize,historyPages.permanentDeletions*pageSize);
+    table(recordDeletionBox,deletedPage,[
+      {h:"Deleted at",cell:function(td,item){var date=new Date(item.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(item.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
+      {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document"})[item.recordType]||"Record"}},
+      {h:"Record",cls:"note",cell:function(td,item){td.textContent=item.summary}},
+      {h:"Details",cls:"note",cell:function(td,item){td.textContent=item.details||"—"}},
+      {h:"Amount",num:true,cell:function(td,item){td.textContent=item.amount==null?"—":money(item.amount)}}
+    ]);
+    addPagination(recordDeletionBox,"permanentDeletions",deletedRecords.length);
   }
   renderClients();
   renderDocuments();

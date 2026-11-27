@@ -158,6 +158,17 @@ function validDocument(record) {
     && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt)));
 }
 
+const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document'];
+function validPermanentDeletion(record) {
+  return Boolean(record && typeof record.id === 'string' && record.id
+    && permanentDeletionTypes.includes(record.recordType)
+    && typeof record.recordId === 'string' && record.recordId.length <= 100
+    && typeof record.summary === 'string' && record.summary.length > 0 && record.summary.length <= 300
+    && typeof record.details === 'string' && record.details.length <= 500
+    && (record.amount === null || validAmount(record.amount, true))
+    && typeof record.deletedAt === 'string' && Number.isFinite(Date.parse(record.deletedAt)));
+}
+
 function safeOriginalName(value) {
   return path.basename(String(value || 'document.pdf'))
     .replace(/[\u0000-\u001f\u007f]/g, '')
@@ -169,9 +180,10 @@ function readStore() {
   const data = JSON.parse(readFileSync(file, 'utf8'));
   // Keep current users' existing array-format file readable. It is converted
   // to the combined format on the next add/delete without losing entries.
-  const store = Array.isArray(data) ? { entries: data, deletionLog: [], clients: [], documents: [] }
-    : { ...data, clients: (data.clients || []).map(normalizeClient), documents: data.documents || [] };
+  const store = Array.isArray(data) ? { entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [] }
+    : { ...data, recordDeletionLog: data.recordDeletionLog || [], clients: (data.clients || []).map(normalizeClient), documents: data.documents || [] };
   if (!store || !Array.isArray(store.entries) || !Array.isArray(store.deletionLog)
+      || !Array.isArray(store.recordDeletionLog)
       || !Array.isArray(store.clients) || !Array.isArray(store.documents)
       || store.entries.some(e => !valid(e) || typeof e.id !== 'string')
       || new Set(store.entries.map(e => e.id)).size !== store.entries.length
@@ -182,6 +194,8 @@ function readStore() {
         || !item.entry || !valid(item.entry) || typeof item.entry.id !== 'string')
       || store.clients.some(client => !validClient(client))
       || new Set(store.clients.map(client => client.id)).size !== store.clients.length
+      || store.recordDeletionLog.some(item => !validPermanentDeletion(item))
+      || new Set(store.recordDeletionLog.map(item => item.id)).size !== store.recordDeletionLog.length
       || store.documents.some(document => !validDocument(document))
       || new Set(store.documents.map(document => document.id)).size !== store.documents.length) {
     throw new Error('data.json must contain valid entries, deletion history, client records, and document records.');
@@ -194,6 +208,13 @@ function readStore() {
 function save(store) {
   writeFileSync(`${file}.tmp`, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
   renameSync(`${file}.tmp`, file);
+}
+
+function logPermanentDeletion(store, recordType, recordId, summary, amount = null, details = '') {
+  store.recordDeletionLog.unshift({
+    id: randomUUID(), deletedAt: new Date().toISOString(), recordType, recordId,
+    summary: String(summary).slice(0, 300), amount, details: String(details).slice(0, 500)
+  });
 }
 
 function documentDate(value) {
@@ -410,7 +431,7 @@ function generateDocumentPdf(data, outputFile) {
 }
 
 try {
-  writeFileSync(file, '{"entries":[],"deletionLog":[],"clients":[],"documents":[]}\n', { flag: 'wx', mode: 0o600 });
+  writeFileSync(file, '{"entries":[],"deletionLog":[],"recordDeletionLog":[],"clients":[],"documents":[]}\n', { flag: 'wx', mode: 0o600 });
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
 }
@@ -527,6 +548,7 @@ app.post('/api/auth/logout', (req, res) => {
 app.use('/api/entries', requireLogin);
 app.get('/api/entries', (_req, res) => res.json(readStore().entries));
 app.get('/api/entries/deletions', (_req, res) => res.json(readStore().deletionLog));
+app.get('/api/deletions', requireLogin, (_req, res) => res.json(readStore().recordDeletionLog));
 app.post('/api/entries', (req, res) => {
   if (!valid(req.body)) {
     return res.status(400).json({ error: 'Use deposit or expense, a valid date, a positive amount (up to ₹10,00,00,00,000, max 2 decimals), and a note up to 500 characters.' });
@@ -568,7 +590,9 @@ app.delete('/api/entries/:id', (req, res) => {
   const index = store.entries.findIndex(entry => entry.id === req.params.id);
   if (index === -1) return res.status(404).json({ error: 'Entry not found.' });
   const [entry] = store.entries.splice(index, 1);
-  store.deletionLog.unshift({ id: randomUUID(), deletedAt: new Date().toISOString(), position: index, entry });
+  logPermanentDeletion(store, 'entry', entry.id,
+    entry.type === 'deposit' ? 'Deposit' : 'Expense',
+    entry.amount, entry.date);
   save(store);
   res.status(204).end();
 });
@@ -599,10 +623,11 @@ app.delete('/api/clients/:id', (req, res) => {
   const index = store.clients.findIndex(item => item.id === req.params.id);
   if (index < 0) return res.status(404).json({ error: 'Client not found.' });
   const client = store.clients[index];
-  if (client.payments.length || client.invoices.length) {
-    return res.status(409).json({ error: 'This client has payment or invoice history. Keep the client record so that history is not lost.' });
+  if (client.payments.length || client.invoices.length || store.documents.some(document => document.clientId === client.id)) {
+    return res.status(409).json({ error: 'This client has payment, invoice, or document history. Delete those linked records first.' });
   }
   store.clients.splice(index, 1);
+  logPermanentDeletion(store, 'client', client.id, client.name, null, [client.productService, client.paymentCycle, client.startedOn].filter(Boolean).join(' · '));
   save(store);
   res.status(204).end();
 });
@@ -649,6 +674,18 @@ app.put('/api/clients/:id/payments/:paymentId', (req, res) => {
   save(store);
   res.json(payment);
 });
+app.delete('/api/clients/:id/payments/:paymentId', (req, res) => {
+  const store = readStore();
+  const client = store.clients.find(item => item.id === req.params.id);
+  if (!client) return res.status(404).json({ error: 'Client not found.' });
+  const index = client.payments.findIndex(item => item.id === req.params.paymentId);
+  if (index < 0) return res.status(404).json({ error: 'Payment not found.' });
+  const [payment] = client.payments.splice(index, 1);
+  logPermanentDeletion(store, 'payment', payment.id, `Payment · ${client.name}`, payment.amount,
+    `${payment.periodStart}–${payment.periodEnd} · ${payment.date}`);
+  save(store);
+  res.status(204).end();
+});
 app.post('/api/clients/:id/invoices', (req, res) => {
   const { issuedOn, amount, reference = '', sent = true, cleared = false } = req.body || {};
   if (!validDate(issuedOn) || !validPeriod(req.body) || !validAmount(amount)
@@ -690,6 +727,18 @@ app.put('/api/clients/:id/invoices/:invoiceId', (req, res) => {
   save(store);
   res.json(invoice);
 });
+app.delete('/api/clients/:id/invoices/:invoiceId', (req, res) => {
+  const store = readStore();
+  const client = store.clients.find(item => item.id === req.params.id);
+  if (!client) return res.status(404).json({ error: 'Client not found.' });
+  const index = client.invoices.findIndex(item => item.id === req.params.invoiceId);
+  if (index < 0) return res.status(404).json({ error: 'Invoice not found.' });
+  const [invoice] = client.invoices.splice(index, 1);
+  logPermanentDeletion(store, 'clientInvoice', invoice.id, `Client invoice · ${client.name}`, invoice.amount,
+    `${invoice.periodStart}–${invoice.periodEnd} · ${invoice.reference || 'No reference'}`);
+  save(store);
+  res.status(204).end();
+});
 app.patch('/api/clients/:id/invoices/:invoiceId', (req, res) => {
   if (typeof req.body?.sent !== 'boolean' && typeof req.body?.cleared !== 'boolean') {
     return res.status(400).json({ error: 'Choose an invoice status to update.' });
@@ -718,6 +767,28 @@ app.use('/api/documents', requireLogin);
 app.get('/api/documents', (_req, res) => {
   const documents = readStore().documents.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json(documents);
+});
+app.delete('/api/documents/:id', (req, res, next) => {
+  const store = readStore();
+  const index = store.documents.findIndex(item => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'Document not found.' });
+  const [record] = store.documents.splice(index, 1);
+  const documentFile = path.join(documentsFolder, `${record.id}.pdf`);
+  const backupFile = `${documentFile}.deleting`;
+  let movedFile = false;
+  try {
+    if (existsSync(documentFile)) { renameSync(documentFile, backupFile); movedFile = true; }
+    logPermanentDeletion(store, 'document', record.id, record.title, record.amount,
+      [record.number, record.clientName, record.source === 'uploaded' ? 'Uploaded PDF' : 'Generated PDF'].filter(Boolean).join(' · '));
+    save(store);
+    if (movedFile && existsSync(backupFile)) {
+      try { unlinkSync(backupFile); } catch { /* Keep the record deleted if backup cleanup fails. */ }
+    }
+    res.status(204).end();
+  } catch (error) {
+    if (movedFile && existsSync(backupFile)) renameSync(backupFile, documentFile);
+    next(error);
+  }
 });
 app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, res, next) => {
   req.body = req.body || {};
