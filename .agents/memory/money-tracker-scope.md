@@ -2,11 +2,11 @@
 name: Money tracker scope
 description: User's explicit simplicity and storage requirements for this tracker.
 ---
-The user requested a very simple tracker using Node.js, Express, plain HTML/CSS/JS, no database, one data.json file, and as few files as possible (server.js, seed.js, public/index.html).
+The user wants the tracker to remain Node.js, Express, and plain HTML/CSS/JS, and has now explicitly chosen MongoDB for all structured tracker data and GridFS for stored PDFs. The old data.json and documents folder are retained as a pre-migration recovery copy, not as runtime storage.
 
-**Why:** The user explicitly chose this structure and wants an editable seed list, with entries retained across browsers and server restarts.
+**Why:** On 2026-11-28 the user explicitly asked to migrate the existing tracker data to their MongoDB URI and use MongoDB for ongoing storage while deploying through PM2 on a VPS.
 
-**How to apply:** Preserve this scope when extending the tracker. Do not switch to React, a database, external services, or elaborate architecture without an explicit user request. Be honest that a local file depends on retaining the same filesystem; it cannot guarantee permanent storage across redeployments.
+**How to apply:** Do not revert to file-backed persistence. Keep the frontend plain JavaScript and the runtime to one PM2 process unless sessions are externalized; use the existing MongoDB state collection and GridFS bucket for records and PDFs.
 
 For new deletions across active modules, the user chose permanent removal after confirmation with a summary-only audit record; do not keep deleted source records or add a restore action. Older ledger deletions already in the legacy log may remain reversible.
 

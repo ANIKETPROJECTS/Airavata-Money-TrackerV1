@@ -1,1 +1,1 @@
-- [Money tracker scope](money-tracker-scope.md) — Keep this tracker file-backed, plain JavaScript, and deliberately small.
+- [Money tracker scope](money-tracker-scope.md) — Keep the tracker plain JavaScript; MongoDB holds records and GridFS holds PDFs.

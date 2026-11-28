@@ -3,14 +3,24 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
-    "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "preinstall": "node -e \"const ua=process.env.npm_config_user_agent||''; if(!ua.startsWith('pnpm/')&&!ua.startsWith('npm/')) { console.error('Use npm or pnpm'); process.exit(1); }\"",
+    "build": "node build-vps.cjs",
+    "build:workspace": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build:money-tracker": "npm --prefix artifacts/money-tracker run build",
+    "start": "npm --prefix artifacts/money-tracker run start",
+    "migrate:mongo": "npm --prefix artifacts/money-tracker run migrate:mongo",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },
   "private": true,
   "dependencies": {
-    "@replit/connectors-sdk": "^0.7.0"
+    "@replit/connectors-sdk": "^0.7.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1",
+    "multer": "^2.5.0",
+    "pdfkit": "^0.21.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "prettier": "^3.9.10",
