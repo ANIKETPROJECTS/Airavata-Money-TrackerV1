@@ -1,14 +1,32 @@
 # Airavata Management Software
 
-Express and plain HTML/CSS/JS. No database or frontend build is used.
+Express and plain HTML/CSS/JS. The app uses MongoDB for records and GridFS for saved PDFs; the frontend is served directly without a build step.
 
-From this folder, run `node server.js` (or `pnpm start`). The server uses `PORT`, defaulting to 5000.
+From this folder, run `node server.js` (or `npm start`). The server uses `PORT`, defaulting to 3021.
 
-The app has one login and no sign-up. Set `TRACKER_USER_ID`, `TRACKER_PASSWORD`, `SESSION_SECRET`, and `CREDENTIALS_VAULT_PASSWORD` in Replit Secrets before starting the server. The vault password must be at least 16 characters. The server refuses to start if any are missing. Never put these values in source code. Successful sign-ins use an HttpOnly, SameSite cookie that expires after 3 days; sessions are held in server memory and sign-out invalidates the session. Restarting the server requires signing in again.
+The app has one login and no sign-up. Set `MONGODB_URI`, `TRACKER_USER_ID`, `TRACKER_PASSWORD`, `SESSION_SECRET`, and `CREDENTIALS_VAULT_PASSWORD` in Replit Secrets or in a private `.env` file on your VPS. The vault password must be at least 16 characters. The server refuses to start if any are missing. Never commit `.env` or put secret values in `ecosystem.config.cjs`. Successful sign-ins use an HttpOnly, SameSite cookie that expires after 3 days; sessions are held in server memory and sign-out invalidates the session. Restarting the server requires signing in again.
 
-Structured records live in `data.json` beside `server.js`: money entries, legacy reversible entry deletions, summary-only permanent-deletion logs, client subscription details and payment/invoice history, Invoice Management document metadata, reminders, notifications, browser push subscriptions, Task/Notes entries with pending/completed status, and encrypted Credentials vault entries. Credential labels and values are encrypted with AES-256-GCM using a key derived from the separate vault password; the password itself is never written to `data.json`. Losing or rotating `CREDENTIALS_VAULT_PASSWORD` without re-encrypting the vault makes existing entries unreadable. Payment edits require a reason and retain before/after adjustment history. Older client and array-format money records are still read and preserved. Generated PDFs and uploaded old invoice PDFs are stored privately in the ignored `documents/` folder; the server only serves them through a signed-in route.
+Structured records live in the `airavata_money_tracker_state` MongoDB collection: money entries, both deletion logs, client details and payment/invoice history, Invoice Management metadata, reminders, notifications, browser push subscriptions, Task/Notes entries, and encrypted Credentials vault entries. Generated and uploaded PDFs are stored in the `airavata_documents` GridFS bucket. Credential labels and values remain encrypted with AES-256-GCM using a key derived from the separate vault password; the password itself is never stored in MongoDB. Losing or rotating `CREDENTIALS_VAULT_PASSWORD` without re-encrypting the vault makes existing entries unreadable. Payment edits require a reason and retain before/after adjustment history.
 
-Edit the starting list in `seed.js`, then run `node seed.js` **from this folder**. This deliberately replaces active money entries but retains both deletion logs, clients, documents, reminders, notifications, browser subscriptions, task notes, and encrypted credential entries. Stop the server first if other people are using it. The example list produces ₹10,000 deposited, ₹1,500 expense and ₹8,500 remaining.
+## VPS setup
+
+Run these commands from this folder (`artifacts/money-tracker`):
+
+```sh
+cp .env.example .env
+# Edit .env and enter MONGODB_URI, TRACKER_USER_ID, TRACKER_PASSWORD,
+# SESSION_SECRET, and CREDENTIALS_VAULT_PASSWORD.
+chmod 600 .env
+npm install
+npm run build
+pm2 start ecosystem.config.cjs
+```
+
+The PM2 config runs one process on port `3021` and reads its credentials from `.env`. Install PM2 globally on the VPS if it is not already available. Set a long, random `SESSION_SECRET` and keep the `.env` file private. The MongoDB URI must point at the same database that was imported from Replit; the Replit secret values are not copied to your VPS automatically.
+
+The one-time importer is `npm run migrate:mongo`. It reads the legacy `data.json` and `documents/` files, imports all records and PDFs, and refuses to overwrite the tracker's MongoDB collections if they already contain data. The current Replit workspace migration has already been run before switching the app to MongoDB. Keep the original files as a separate recovery copy; the running app no longer reads or writes them.
+
+`seed.js` edits the legacy `data.json` import source only; it does not change MongoDB records after migration. Use it only before the one-time import. It deliberately replaces active money entries but retains both deletion logs and the other legacy records.
 
 API:
 - `GET /api/entries` → array in insertion order
@@ -43,4 +61,4 @@ Balances use integer paise in the browser. Running balances are calculated by en
 
 The three `DEMO-*` invoices are clearly labeled samples, use a generic example customer, and do not affect ledger totals or client invoice/payment histories. Deletion logs are read-only.
 
-Keep backup copies of `data.json` and the `documents/` folder together. These files persist across browsers and ordinary restarts as long as the same project filesystem is retained. Local files are not guaranteed durable across redeployments. Use only one server process with this file.
+Back up the MongoDB database through your MongoDB provider. Keep the original `data.json` and `documents/` folder together as a separate pre-migration recovery copy. Run one PM2 instance so the in-memory login sessions stay consistent.

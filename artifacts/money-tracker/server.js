@@ -1,31 +1,45 @@
 import express from 'express';
 import { createECDH, createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { readFileSync, writeFileSync, renameSync, createWriteStream, mkdirSync, unlinkSync, existsSync } from 'node:fs';
+import { readFileSync, createWriteStream, mkdirSync, unlinkSync, existsSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import multer from 'multer';
+import dotenv from 'dotenv';
+import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
 const require = createRequire(import.meta.url);
 const webPush = require('web-push');
 
 const folder = path.dirname(fileURLToPath(import.meta.url));
-const file = path.join(folder, 'data.json');
 const documentsFolder = path.join(folder, 'documents');
 const letterheadFile = path.join(folder, 'templates', 'airavata-letterhead.png');
 const unicodeFontFile = path.join(folder, 'templates', 'DejaVuSans.ttf');
+dotenv.config({ path: path.join(folder, '.env') });
 mkdirSync(documentsFolder, { recursive: true, mode: 0o700 });
 const app = express();
 const trackerUserId = process.env.TRACKER_USER_ID;
 const trackerPassword = process.env.TRACKER_PASSWORD;
 const sessionSecret = process.env.SESSION_SECRET;
 const credentialsVaultPassword = process.env.CREDENTIALS_VAULT_PASSWORD;
-for (const key of ['TRACKER_USER_ID', 'TRACKER_PASSWORD', 'SESSION_SECRET', 'CREDENTIALS_VAULT_PASSWORD']) {
-  if (!process.env[key]) throw new Error(`Required Replit Secret ${key} is missing.`);
+const mongoUri = process.env.MONGODB_URI;
+for (const key of ['TRACKER_USER_ID', 'TRACKER_PASSWORD', 'SESSION_SECRET', 'CREDENTIALS_VAULT_PASSWORD', 'MONGODB_URI']) {
+  if (!process.env[key]) throw new Error(`Required environment variable ${key} is missing.`);
 }
 if (Buffer.byteLength(credentialsVaultPassword) < 16) {
-  throw new Error('Required Replit Secret CREDENTIALS_VAULT_PASSWORD must be at least 16 characters.');
+  throw new Error('Required environment variable CREDENTIALS_VAULT_PASSWORD must be at least 16 characters.');
 }
+const mongoClient = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 10000 });
+const requestStorage = new AsyncLocalStorage();
+const stateDocumentId = 'primary';
+const stateCollectionName = 'airavata_money_tracker_state';
+const documentBucketName = 'airavata_documents';
+let stateCollection;
+let documentBucket;
+let currentStore;
+let databaseHealthy = true;
+let databaseWriteQueue = Promise.resolve();
 const vapidKeys = deriveVapidKeys(sessionSecret);
 webPush.setVapidDetails(vapidSubject(), vapidKeys.publicKey, vapidKeys.privateKey);
 const sessionLifetimeMs = 3 * 24 * 60 * 60 * 1000;
@@ -44,6 +58,19 @@ app.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   res.set('X-Content-Type-Options', 'nosniff');
   next();
+});
+app.use((req, res, next) => {
+  const context = { pendingWrites: [] };
+  const originalEnd = res.end;
+  res.end = function (...args) {
+    const writes = context.pendingWrites.splice(0);
+    if (writes.length === 0) return originalEnd.apply(this, args);
+    Promise.all(writes)
+      .then(() => originalEnd.apply(res, args))
+      .catch(next);
+    return this;
+  };
+  requestStorage.run(context, next);
 });
 
 function valid(entry) {
@@ -158,21 +185,6 @@ function periodsOverlap(a, b) {
 const documentTypes = ['invoice', 'quotation', 'srs', 'other'];
 const reminderTypes = ['meeting', 'event', 'task', 'other'];
 const reminderStatuses = ['scheduled', 'completed', 'canceled'];
-const initialTaskNotes = [
-  'Bawari Banno Video to be uploaded asap and ads run',
-  'Bawari Website finalize',
-  'Gadson Take update',
-  'Sohail Google maps and other changes if any.',
-  'jiga sir project deployment is done now it is to be linked to the sub domain.',
-  'atwassup client finalization and proper setup and Website finalization',
-  'WHAMO Phase 2 if possible pitch for it.',
-  'Fishtokri New updates (To be done once confirmation comes)',
-  'Fishtokri retail start',
-  'Website development real estate',
-  'Autogamma some customers are not receiving invoices.',
-  'Real Estate website',
-  'next day order, google maps integration, video showcasing on website, this are sohail changes.'
-];
 function validDocument(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && documentTypes.includes(record.type)
@@ -189,6 +201,7 @@ function validDocument(record) {
       && record.sourceData && typeof record.sourceData === 'object'
       && record.sourceData.type === record.type))
     && typeof record.originalName === 'string' && record.originalName.length <= 255
+    && (record.fileId === undefined || (typeof record.fileId === 'string' && ObjectId.isValid(record.fileId)))
     && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt)));
 }
 
@@ -405,10 +418,7 @@ function safeOriginalName(value) {
     .slice(0, 180) || 'document.pdf';
 }
 
-function readStore() {
-  const data = JSON.parse(readFileSync(file, 'utf8'));
-  // Keep current users' existing array-format file readable. It is converted
-  // to the combined format on the next add/delete without losing entries.
+function normalizeStore(data) {
   const store = Array.isArray(data) ? {
     entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [],
     reminders: [], notifications: [], pushSubscriptions: [], notes: [], credentialsVaultSalt: '', credentials: []
@@ -454,16 +464,66 @@ function readStore() {
       || new Set(store.pushSubscriptions.map(subscription => subscription.endpoint)).size !== store.pushSubscriptions.length
       || store.notes.some(note => !validTaskNote(note))
       || new Set(store.notes.map(note => note.id)).size !== store.notes.length) {
-    throw new Error('data.json must contain valid tracker records and encrypted credentials.');
+    throw new Error('MongoDB contains invalid tracker records or encrypted credentials.');
   }
   return store;
 }
 
-// Synchronous read-modify-write avoids lost updates within this single server.
-// Atomic replacement leaves the previous file intact if writing fails.
-function save(store) {
-  writeFileSync(`${file}.tmp`, JSON.stringify(store, null, 2) + '\n', { mode: 0o600 });
-  renameSync(`${file}.tmp`, file);
+function readStore() {
+  if (!databaseHealthy) throw new Error('MongoDB storage is unavailable. Restore connectivity and restart the server.');
+  if (!currentStore) throw new Error('MongoDB tracker state has not been loaded.');
+  return currentStore;
+}
+
+function save(store, waitForResponse = true) {
+  if (!databaseHealthy || !stateCollection) throw new Error('MongoDB storage is unavailable.');
+  const context = requestStorage.getStore();
+  const snapshot = structuredClone(store);
+  const write = databaseWriteQueue.then(() => {
+    if (!databaseHealthy) throw new Error('MongoDB storage unavailable.');
+    return stateCollection.replaceOne(
+      { _id: stateDocumentId },
+      { _id: stateDocumentId, state: snapshot, updatedAt: new Date().toISOString() },
+      { upsert: true }
+    );
+  }).catch(() => {
+    databaseHealthy = false;
+    process.stderr.write(`MongoDB write failed; tracker requests are paused until the server is restarted.\n`);
+    throw new Error('MongoDB write failed.');
+  });
+  databaseWriteQueue = write.catch(() => {});
+  if (context && waitForResponse) context.pendingWrites.push(write);
+  return write;
+}
+
+function uploadPdf(documentId, content) {
+  return new Promise((resolve, reject) => {
+    const upload = documentBucket.openUploadStream(`${documentId}.pdf`, {
+      metadata: { documentId }
+    });
+    upload.once('error', reject);
+    upload.once('finish', () => resolve(upload.id));
+    upload.end(content);
+  });
+}
+
+async function findPdfFile(record) {
+  if (record.fileId && ObjectId.isValid(record.fileId)) {
+    const stored = await documentBucket.find({ _id: new ObjectId(record.fileId) }).limit(1).next();
+    if (stored) return stored;
+  }
+  return documentBucket.find({ filename: `${record.id}.pdf` })
+    .sort({ uploadDate: -1 })
+    .limit(1)
+    .next();
+}
+
+async function deletePdfFile(fileId) {
+  if (fileId && ObjectId.isValid(String(fileId))) {
+    await documentBucket.delete(new ObjectId(String(fileId))).catch(error => {
+      if (error.codeName !== 'FileNotFound') throw error;
+    });
+  }
 }
 
 function logPermanentDeletion(store, recordType, recordId, summary, amount = null, details = '') {
@@ -505,7 +565,7 @@ async function sendReminderPushes(notifications, subscriptions) {
   if (staleEndpoints.size) {
     const latest = readStore();
     latest.pushSubscriptions = latest.pushSubscriptions.filter(item => !staleEndpoints.has(item.endpoint));
-    save(latest);
+    await save(latest);
   }
 }
 
@@ -529,7 +589,7 @@ async function dispatchTimedReminders() {
     });
     if (dueNotifications.length) {
       store.notifications = store.notifications.slice(0, 500);
-      save(store);
+      await save(store);
       await sendReminderPushes(dueNotifications, store.pushSubscriptions);
     }
   } catch (error) {
@@ -751,25 +811,6 @@ function generateDocumentPdf(data, outputFile) {
     pdf.end();
   });
 }
-
-try {
-  writeFileSync(file, '{"entries":[],"deletionLog":[],"recordDeletionLog":[],"clients":[],"documents":[],"reminders":[],"notifications":[],"pushSubscriptions":[]}\n', { flag: 'wx', mode: 0o600 });
-} catch (error) {
-  if (error.code !== 'EEXIST') throw error;
-}
-const rawStore = JSON.parse(readFileSync(file, 'utf8'));
-const initializedStore = readStore(); // Refuse to silently overwrite a damaged file.
-if (Array.isArray(rawStore) || !Array.isArray(rawStore.notes)) {
-  const now = Date.now();
-  initializedStore.notes = initialTaskNotes.map((content, index) => {
-    const timestamp = new Date(now - (initialTaskNotes.length - index) * 1000).toISOString();
-    return { id: randomUUID(), content, status: 'pending', createdAt: timestamp, updatedAt: timestamp };
-  });
-  save(initializedStore);
-} else if (rawStore.notes.some(note => !note.status)) {
-  save(initializedStore);
-}
-readStore();
 
 function constantTimeTextEqual(left, right) {
   const leftHash = createHash('sha256').update(String(left)).digest();
@@ -1463,25 +1504,21 @@ app.get('/api/documents', (_req, res) => {
   const documents = readStore().documents.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json(documents);
 });
-app.delete('/api/documents/:id', (req, res, next) => {
+app.delete('/api/documents/:id', async (req, res, next) => {
   const store = readStore();
   const index = store.documents.findIndex(item => item.id === req.params.id);
   if (index < 0) return res.status(404).json({ error: 'Document not found.' });
   const [record] = store.documents.splice(index, 1);
-  const documentFile = path.join(documentsFolder, `${record.id}.pdf`);
-  const backupFile = `${documentFile}.deleting`;
-  let movedFile = false;
+  const storedFile = await findPdfFile(record);
   try {
-    if (existsSync(documentFile)) { renameSync(documentFile, backupFile); movedFile = true; }
     logPermanentDeletion(store, 'document', record.id, record.title, record.amount,
       [record.number, record.clientName, record.source === 'uploaded' ? 'Uploaded PDF' : 'Generated PDF'].filter(Boolean).join(' · '));
-    save(store);
-    if (movedFile && existsSync(backupFile)) {
-      try { unlinkSync(backupFile); } catch { /* Keep the record deleted if backup cleanup fails. */ }
-    }
+    await save(store, false);
+    if (storedFile) await deletePdfFile(storedFile._id).catch(() => {
+      process.stderr.write('A deleted document PDF could not be cleaned up from MongoDB.\n');
+    });
     res.status(204).end();
   } catch (error) {
-    if (movedFile && existsSync(backupFile)) renameSync(backupFile, documentFile);
     next(error);
   }
 });
@@ -1490,12 +1527,13 @@ app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, r
   const store = readStore();
   const record = store.documents.find(item => item.id === req.params.id);
   if (!record) return res.status(404).json({ error: 'Document not found.' });
+  const originalRecord = structuredClone(record);
+  const previousFileId = record.fileId;
 
   const replacement = req.file;
   if (replacement && replacement.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
     return res.status(400).json({ error: 'Replacement file must be a valid PDF.' });
   }
-  const outputFile = path.join(documentsFolder, `${record.id}.pdf`);
   const tempFile = path.join(documentsFolder, `${record.id}.${randomUUID()}.tmp.pdf`);
   let regenerateData = null;
   if (record.source === 'generated' && req.body.metadataOnly !== 'true') {
@@ -1541,29 +1579,25 @@ app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, r
     return res.status(400).json({ error: 'The updated document details are invalid.' });
   }
 
-  if (regenerateData || replacement) {
-    const backupFile = `${outputFile}.backup`;
-    let movedOriginal = false, installedNew = false;
-    try {
-      const content = replacement ? replacement.buffer : null;
-      if (replacement) writeFileSync(tempFile, content, { flag: 'wx', mode: 0o600 });
-      if (existsSync(outputFile)) { renameSync(outputFile, backupFile); movedOriginal = true; }
-      renameSync(tempFile, outputFile);
-      installedNew = true;
-      save(store);
-      if (movedOriginal && existsSync(backupFile)) {
-        try { unlinkSync(backupFile); } catch { /* Keep the updated document if backup cleanup fails. */ }
-      }
-    } catch (error) {
-      if (installedNew && existsSync(outputFile)) unlinkSync(outputFile);
-      if (movedOriginal && existsSync(backupFile)) renameSync(backupFile, outputFile);
-      if (existsSync(tempFile)) unlinkSync(tempFile);
-      return next(error);
+  let nextFileId = null;
+  try {
+    if (regenerateData || replacement) {
+      const content = replacement ? replacement.buffer : readFileSync(tempFile);
+      nextFileId = await uploadPdf(record.id, content);
+      record.fileId = String(nextFileId);
     }
-  } else {
-    save(store);
+    await save(store, false);
+    if (nextFileId && previousFileId) await deletePdfFile(previousFileId).catch(() => {
+      process.stderr.write('A replaced document PDF could not be cleaned up from MongoDB.\n');
+    });
+    if (existsSync(tempFile)) unlinkSync(tempFile);
+    res.json(record);
+  } catch (error) {
+    Object.assign(record, originalRecord);
+    if (nextFileId) await deletePdfFile(nextFileId).catch(() => {});
+    if (existsSync(tempFile)) unlinkSync(tempFile);
+    next(error);
   }
-  res.json(record);
 });
 app.post('/api/documents/generate', async (req, res, next) => {
   const store = readStore();
@@ -1580,18 +1614,23 @@ app.post('/api/documents/generate', async (req, res, next) => {
     createdAt: new Date().toISOString(), sourceData: documentSourceData(data), demo: false
   };
   if (data.type === 'srs') data.clientEmail = data.clientId ? store.clients.find(item => item.id === data.clientId)?.email || '' : '';
+  let fileId = null;
   try {
     await generateDocumentPdf(data, outputFile);
+    fileId = await uploadPdf(id, readFileSync(outputFile));
+    record.fileId = String(fileId);
     const latestStore = readStore();
     latestStore.documents.unshift(record);
-    save(latestStore);
+    await save(latestStore, false);
+    if (existsSync(outputFile)) unlinkSync(outputFile);
     res.status(201).json(record);
   } catch (error) {
+    if (fileId) await deletePdfFile(fileId).catch(() => {});
     if (existsSync(outputFile)) unlinkSync(outputFile);
     next(error);
   }
 });
-app.post('/api/documents/upload', pdfUpload.single('file'), (req, res, next) => {
+app.post('/api/documents/upload', pdfUpload.single('file'), async (req, res, next) => {
   const upload = req.file;
   if (!upload || upload.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
     return res.status(400).json({ error: 'Choose a valid PDF invoice file (maximum 10 MB).' });
@@ -1611,59 +1650,116 @@ app.post('/api/documents/upload', pdfUpload.single('file'), (req, res, next) => 
     return res.status(400).json({ error: 'Check the invoice title, date, and amount.' });
   }
   const id = randomUUID();
-  const outputFile = path.join(documentsFolder, `${id}.pdf`);
   const record = {
     id, type: 'invoice', title, number, clientId, clientName: client ? client.name : cleanDocumentText(req.body.clientName, 180),
     issueDate, amount, note, source: 'uploaded', originalName, createdAt: new Date().toISOString(), demo: false
   };
+  let fileId = null;
   try {
-    writeFileSync(outputFile, upload.buffer, { flag: 'wx', mode: 0o600 });
+    fileId = await uploadPdf(id, upload.buffer);
+    record.fileId = String(fileId);
     store.documents.unshift(record);
-    save(store);
+    await save(store, false);
     res.status(201).json(record);
   } catch (error) {
-    if (existsSync(outputFile)) unlinkSync(outputFile);
+    if (fileId) await deletePdfFile(fileId).catch(() => {});
     next(error);
   }
 });
-app.get('/api/documents/:id/file', (req, res) => {
+app.get('/api/documents/:id/file', async (req, res, next) => {
   const document = readStore().documents.find(item => item.id === req.params.id);
   if (!document) return res.status(404).json({ error: 'Document not found.' });
-  const documentFile = path.join(documentsFolder, `${document.id}.pdf`);
-  if (!existsSync(documentFile)) return res.status(404).json({ error: 'The stored document file is missing.' });
-  res.download(documentFile, safeOriginalName(document.originalName), error => {
-    if (error) process.stderr.write(`Document download failed: ${error.message}\n`);
-    if (error && !res.headersSent) res.status(500).json({ error: 'Could not download this document.' });
-  });
-});
-app.get('/api/documents/:id/preview', (req, res) => {
-  const document = readStore().documents.find(item => item.id === req.params.id);
-  if (!document) return res.status(404).json({ error: 'Document not found.' });
-  const documentFile = path.join(documentsFolder, `${document.id}.pdf`);
-  if (!existsSync(documentFile)) return res.status(404).json({ error: 'The stored document file is missing.' });
-  res.sendFile(documentFile, {
-    headers: {
+  try {
+    const fileRef = await findPdfFile(document);
+    if (!fileRef) return res.status(404).json({ error: 'The stored document file is missing.' });
+    res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': 'inline',
+      'Content-Disposition': `attachment; filename="${safeOriginalName(document.originalName)}"`,
+      'Content-Length': String(fileRef.length),
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff'
-    }
-  }, error => {
-    if (error) process.stderr.write(`Document preview failed: ${error.message}\n`);
-    if (error && !res.headersSent) res.status(500).json({ error: 'Could not preview this document.' });
-  });
+    });
+    const stream = documentBucket.openDownloadStream(fileRef._id);
+    stream.once('error', error => {
+      process.stderr.write('Document download from MongoDB failed.\n');
+      if (!res.headersSent) res.status(500).json({ error: 'Could not download this document.' });
+      else res.destroy(error);
+    });
+    stream.pipe(res);
+  } catch (error) {
+    next(error);
+  }
+});
+app.get('/api/documents/:id/preview', async (req, res, next) => {
+  const document = readStore().documents.find(item => item.id === req.params.id);
+  if (!document) return res.status(404).json({ error: 'Document not found.' });
+  try {
+    const fileRef = await findPdfFile(document);
+    if (!fileRef) return res.status(404).json({ error: 'The stored document file is missing.' });
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'inline',
+      'Content-Length': String(fileRef.length),
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    const stream = documentBucket.openDownloadStream(fileRef._id);
+    stream.once('error', error => {
+      process.stderr.write('Document preview from MongoDB failed.\n');
+      if (!res.headersSent) res.status(500).json({ error: 'Could not preview this document.' });
+      else res.destroy(error);
+    });
+    stream.pipe(res);
+  } catch (error) {
+    next(error);
+  }
 });
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
 app.use(express.static(path.join(folder, 'public')));
 app.use((error, _req, res, _next) => {
   const status = error.code === 'LIMIT_FILE_SIZE' || error.status === 413 ? 413 : error.type === 'entity.parse.failed' ? 400 : 500;
-  if (status === 500) process.stderr.write(`Airavata Management Software: ${error.message}\n`);
-  res.status(status).json({ error: status === 400 ? 'Invalid JSON or upload.' : status === 413 ? 'Request too large. PDF uploads are limited to 10 MB.' : 'Could not read, create, upload, or save this document. Check data.json and server logs.' });
+  if (status === 500) process.stderr.write(`Airavata Management Software request failed (${error.name || 'unknown error'}).\n`);
+  res.status(status).json({ error: status === 400 ? 'Invalid JSON or upload.' : status === 413 ? 'Request too large. PDF uploads are limited to 10 MB.' : 'Could not read, create, upload, or save this record. Check MongoDB connectivity and server logs.' });
 });
-const port = Number(process.env.PORT || 5000);
-const reminderScheduler = setInterval(() => { dispatchTimedReminders(); }, 15_000);
-reminderScheduler.unref();
-app.listen(port, '0.0.0.0', () => {
-  process.stdout.write(`Airavata Management Software listening on port ${port}\n`);
-  dispatchTimedReminders();
+async function startServer() {
+  await mongoClient.connect();
+  const database = mongoClient.db();
+  stateCollection = database.collection(stateCollectionName);
+  documentBucket = new GridFSBucket(database, { bucketName: documentBucketName });
+  const persisted = await stateCollection.findOne({ _id: stateDocumentId });
+  if (!persisted || !persisted.state) {
+    throw new Error('Tracker data is not in MongoDB yet. Run npm run migrate:mongo before starting the app.');
+  }
+  currentStore = normalizeStore(persisted.state);
+  for (const record of currentStore.documents) {
+    if (!await findPdfFile(record)) {
+      throw new Error('A saved PDF is missing from MongoDB. Restore the migration data before starting the app.');
+    }
+  }
+
+  const port = Number(process.env.PORT || 3021);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be a valid port number between 1 and 65535.');
+  }
+  const reminderScheduler = setInterval(() => { dispatchTimedReminders(); }, 15_000);
+  reminderScheduler.unref();
+  app.listen(port, '0.0.0.0', () => {
+    process.stdout.write(`Airavata Management Software listening on port ${port}\n`);
+    dispatchTimedReminders();
+  });
+}
+
+startServer().catch(async error => {
+  const safeMessages = new Set([
+    'MongoDB contains invalid tracker records or encrypted credentials.',
+    'Tracker data is not in MongoDB yet. Run npm run migrate:mongo before starting the app.',
+    'A saved PDF is missing from MongoDB. Restore the migration data before starting the app.',
+    'PORT must be a valid port number between 1 and 65535.'
+  ]);
+  const message = safeMessages.has(error.message)
+    ? error.message
+    : `MongoDB startup failed (${error.name || 'unknown error'}). Check MONGODB_URI and database access.`;
+  process.stderr.write(`Airavata Management Software startup failed: ${message}\n`);
+  await mongoClient.close().catch(() => {});
+  process.exitCode = 1;
 });

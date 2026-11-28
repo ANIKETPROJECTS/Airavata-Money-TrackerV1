@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check seed.js",
-    "typecheck": "node --check server.js && node --check seed.js",
+    "build": "node --check server.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs",
+    "typecheck": "node --check server.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs",
+    "migrate:mongo": "node migrate-to-mongodb.js",
     "seed": "node seed.js"
   },
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "mongodb": "^7.9.1",
     "multer": "^2.5.0",
     "pdfkit": "^0.21.0",
     "web-push": "^4.0.0"
