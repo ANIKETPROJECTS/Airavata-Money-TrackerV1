@@ -37,6 +37,7 @@ const credentialsVaultAttempts = new Map();
 const credentialsVaultLifetimeMs = 30 * 60 * 1000;
 const loginWindowMs = 15 * 60 * 1000;
 const maxLoginAttempts = 10;
+const maxClientHistoryBatchSize = 240;
 app.disable('x-powered-by');
 app.use(express.json({ limit: '96kb' }));
 app.use((_req, res, next) => {
@@ -148,6 +149,10 @@ function clientFields(body) {
 
 function validPeriod(body) {
   return validMonth(body.periodStart) && validMonth(body.periodEnd) && body.periodStart <= body.periodEnd;
+}
+
+function periodsOverlap(a, b) {
+  return a.periodStart <= b.periodEnd && a.periodEnd >= b.periodStart;
 }
 
 const documentTypes = ['invoice', 'quotation', 'srs', 'other'];
@@ -1011,6 +1016,33 @@ app.post('/api/clients/:id/payments', (req, res) => {
   save(store);
   res.status(201).json(payment);
 });
+app.post('/api/clients/:id/payments/bulk', (req, res) => {
+  const payments = req.body?.payments;
+  if (!Array.isArray(payments) || payments.length < 1 || payments.length > maxClientHistoryBatchSize
+      || payments.some(payment => !payment || !validDate(payment.date) || !validPeriod(payment)
+        || !validAmount(payment.amount) || typeof (payment.note ?? '') !== 'string' || (payment.note ?? '').length > 300
+        || typeof (payment.reason ?? '') !== 'string' || (payment.reason ?? '').length > 500)) {
+    return res.status(400).json({ error: `Provide 1 to ${maxClientHistoryBatchSize} valid payment periods.` });
+  }
+  const store = readStore();
+  const client = store.clients.find(item => item.id === req.params.id);
+  if (!client) return res.status(404).json({ error: 'Client not found.' });
+  const periods = client.payments.slice();
+  for (const payment of payments) {
+    if (periods.some(existing => periodsOverlap(existing, payment))) {
+      return res.status(409).json({ error: 'A payment period overlaps existing payment history. Refresh the client and try again.' });
+    }
+    periods.push(payment);
+  }
+  const created = payments.map(payment => ({
+    id: randomUUID(), date: payment.date, amount: payment.amount,
+    periodStart: payment.periodStart, periodEnd: payment.periodEnd,
+    note: (payment.note ?? '').trim(), reason: (payment.reason ?? '').trim(), adjustments: []
+  }));
+  client.payments.unshift(...created);
+  save(store);
+  res.status(201).json(created);
+});
 app.put('/api/clients/:id/payments/:paymentId', (req, res) => {
   const { date, amount, note = '', reason = '' } = req.body || {};
   if (!validDate(date) || !validPeriod(req.body) || !validAmount(amount)
@@ -1069,6 +1101,33 @@ app.post('/api/clients/:id/invoices', (req, res) => {
   client.invoices.unshift(invoice);
   save(store);
   res.status(201).json(invoice);
+});
+app.post('/api/clients/:id/invoices/bulk', (req, res) => {
+  const invoices = req.body?.invoices;
+  if (!Array.isArray(invoices) || invoices.length < 1 || invoices.length > maxClientHistoryBatchSize
+      || invoices.some(invoice => !invoice || !validDate(invoice.issuedOn) || !validPeriod(invoice)
+        || !validAmount(invoice.amount) || typeof (invoice.reference ?? '') !== 'string' || (invoice.reference ?? '').length > 100)) {
+    return res.status(400).json({ error: `Provide 1 to ${maxClientHistoryBatchSize} valid invoice periods.` });
+  }
+  const store = readStore();
+  const client = store.clients.find(item => item.id === req.params.id);
+  if (!client) return res.status(404).json({ error: 'Client not found.' });
+  const periods = client.invoices.slice();
+  for (const invoice of invoices) {
+    if (periods.some(existing => periodsOverlap(existing, invoice))) {
+      return res.status(409).json({ error: 'An invoice period overlaps existing invoice history. Refresh the client and try again.' });
+    }
+    periods.push(invoice);
+  }
+  const created = invoices.map(invoice => ({
+    id: randomUUID(), issuedOn: invoice.issuedOn, amount: invoice.amount,
+    periodStart: invoice.periodStart, periodEnd: invoice.periodEnd,
+    reference: (invoice.reference ?? '').trim(), sent: false, cleared: false,
+    sentAt: null, clearedAt: null
+  }));
+  client.invoices.unshift(...created);
+  save(store);
+  res.status(201).json(created);
 });
 app.put('/api/clients/:id/invoices/:invoiceId', (req, res) => {
   const { issuedOn, amount, reference = '', sent, cleared } = req.body || {};

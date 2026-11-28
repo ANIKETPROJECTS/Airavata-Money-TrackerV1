@@ -111,6 +111,9 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .client-stats .card{padding:16px}
 .client-history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px}
 .client-history-heading h2{margin:0}
+.client-period-shortcuts{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.client-through-month{min-width:150px;font-size:11px}
+.client-through-month input{background:var(--panel);padding:7px 9px}
 .client-record-tabs{display:flex;gap:8px;margin:20px 0 0;border-bottom:1px solid var(--line)}
 .client-record-tab{position:relative;margin-bottom:-1px;border:1px solid transparent;border-bottom-color:var(--line);border-radius:9px 9px 0 0;background:transparent;color:var(--muted);font:inherit;font-weight:650;padding:10px 16px;cursor:pointer}
 .client-record-tab[aria-selected=true]{background:var(--panel);border-color:var(--line);border-bottom-color:var(--panel);color:var(--blue)}
@@ -222,6 +225,9 @@ form .notef,form .btn{grid-column:1/-1}
   .client-record-tabs{display:grid;grid-template-columns:1fr 1fr}
   .client-record-tab{padding:9px 8px}
   .client-history-heading .page-button{align-self:flex-start}
+  .client-period-shortcuts{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .client-through-month{grid-column:1/-1}
+  .client-period-shortcuts .page-button{width:100%;white-space:normal}
 .document-list-head{align-items:flex-start;flex-direction:column}
 .document-item-row{grid-template-columns:1fr 1fr}
 .document-item-row label:first-child{grid-column:1/-1}
@@ -589,7 +595,14 @@ td.note{color:#344256}
         <button class="client-record-tab" id="client-invoices-tab" type="button" role="tab" aria-selected="false" aria-controls="client-invoice-panel" tabindex="-1">Invoice History</button>
       </div>
       <section class="client-record-panel" id="client-payment-panel" role="tabpanel" aria-labelledby="client-payments-tab">
-        <div class="client-history-heading"><h2 id="payment-form-title">Record a payment</h2><button class="page-button" id="next-client-payment" type="button">Add next month</button></div>
+        <div class="client-history-heading">
+          <h2 id="payment-form-title">Record a payment</h2>
+          <div class="client-period-shortcuts">
+            <button class="page-button" id="next-client-payment" type="button">Add next month</button>
+            <label class="client-through-month">Through month<input id="payment-through-month" type="month"></label>
+            <button class="page-button" id="payment-add-through" type="button">Add through month</button>
+          </div>
+        </div>
         <form id="payment-form" class="card client-form-grid">
           <label>Payment date<input name="date" type="date" required></label>
           <label>Amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
@@ -609,7 +622,14 @@ td.note{color:#344256}
         <div class="card" id="client-payments"></div>
       </section>
       <section class="client-record-panel" id="client-invoice-panel" role="tabpanel" aria-labelledby="client-invoices-tab" hidden>
-        <div class="client-history-heading"><h2 id="client-invoice-form-title">Record an invoice</h2><button class="page-button" id="next-client-invoice" type="button">Add next month</button></div>
+        <div class="client-history-heading">
+          <h2 id="client-invoice-form-title">Record an invoice</h2>
+          <div class="client-period-shortcuts">
+            <button class="page-button" id="next-client-invoice" type="button">Add next month</button>
+            <label class="client-through-month">Through month<input id="invoice-through-month" type="month"></label>
+            <button class="page-button" id="invoice-add-through" type="button">Add through month</button>
+          </div>
+        </div>
         <form id="invoice-form" class="card client-form-grid">
           <label>Invoice date<input name="issuedOn" type="date" required></label>
           <label>Invoice amount (INR)<input name="amount" inputmode="decimal" placeholder="0.00" required></label>
@@ -1079,6 +1099,8 @@ function updateNextRecordButtons(client){
   var lastInvoice=latestPeriodRecord(client.invoices,"issuedOn");
   var invoiceMonths=lastInvoice?recordPeriodMonthCount(lastInvoice):cycleMonthCount(client.paymentCycle);
   $("next-client-invoice").textContent="Add next "+nextPeriodNoun(invoiceMonths);
+  if(!$("payment-through-month").value)$("payment-through-month").value=currentMonth();
+  if(!$("invoice-through-month").value)$("invoice-through-month").value=currentMonth();
 }
 function addNextClientPayment(client){
   var period=nextClientRecordPeriod(client.payments,cycleMonthCount(client.paymentCycle),"date",false,client.startedOn);
@@ -1102,10 +1124,57 @@ function addNextClientInvoice(client){
       .then(function(){ $("client-message").textContent="Added the next invoice period as a draft."; $("client-message").className="msg ok";return refreshClientData()});
   });
 }
+function buildClientPeriodsThroughMonth(records,client,throughMonth,type){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(throughMonth))return{error:"Choose a valid month."};
+  var isPayment=type==="payments",dateField=isPayment?"date":"issuedOn";
+  var latest=latestPeriodRecord(records,dateField);
+  var months=isPayment?cycleMonthCount(client.paymentCycle):latest?recordPeriodMonthCount(latest):cycleMonthCount(client.paymentCycle);
+  var earliest=records.slice().sort(function(a,b){return a.periodStart.localeCompare(b.periodStart)||a.periodEnd.localeCompare(b.periodEnd)})[0];
+  var cursor=earliest?monthAfter(earliest.periodEnd,1):nextClientRecordPeriod([],months,dateField,false,client.startedOn).start;
+  var targetOrdinal=monthOrdinal(throughMonth),timeline=records.slice(),created=[],iterations=0;
+  while(monthOrdinal(cursor)<=targetOrdinal&&iterations<240){
+    var end=monthAfter(cursor,months-1);
+    if(monthOrdinal(end)>targetOrdinal)break;
+    var occupied=timeline.some(function(record){return record.periodStart<=end&&record.periodEnd>=cursor});
+    if(!occupied){
+      var preceding=timeline.filter(function(record){return record.periodEnd<cursor}).sort(function(a,b){return b.periodEnd.localeCompare(a.periodEnd)})[0]||null;
+      var amount=preceding?Number(preceding.amount):Number(client.expectedAmount);
+      if(!Number.isFinite(amount)||amount<=0)return{error:"A preceding or expected amount is missing. Add a valid starting record before filling periods."};
+      var record=isPayment
+        ?{date:nextPeriodDate(preceding&&preceding.date,cursor),amount:amount,periodStart:cursor,periodEnd:end,note:"",reason:""}
+        :{issuedOn:nextPeriodDate(preceding&&preceding.issuedOn,cursor),amount:amount,periodStart:cursor,periodEnd:end,reference:""};
+      created.push(record);timeline.push(Object.assign({},record,{[dateField]:record[dateField]}));
+    }
+    cursor=monthAfter(end,1);iterations++;
+  }
+  if(iterations>=240&&monthOrdinal(cursor)<=targetOrdinal&&monthOrdinal(monthAfter(cursor,months-1))<=targetOrdinal){
+    return{error:"This range is over 240 billing periods. Choose a nearer through month."};
+  }
+  return{records:created};
+}
+function addClientHistoryThroughMonth(client,type,throughMonth){
+  var records=type==="payments"?client.payments:client.invoices;
+  var batch=buildClientPeriodsThroughMonth(records,client,throughMonth,type);
+  if(batch.error)return openDialog("Could not add periods",batch.error,"Close");
+  if(!batch.records.length)return openDialog("No missing billing periods","There are no complete, unrecorded billing periods through "+monthLabel(throughMonth)+". Choose a later month if you need additional records.","Close");
+  var first=batch.records[0],last=batch.records[batch.records.length-1];
+  var isPayment=type==="payments",count=batch.records.length;
+  var range=periodLabel(first.periodStart,last.periodEnd);
+  var message=isPayment
+    ?"Add "+count+" payment records for "+client.name+" covering "+range+"? Amounts will follow the nearest preceding payment; dates will keep its day of month. Notes and difference reasons will be blank."
+    :"Add "+count+" draft invoice records for "+client.name+" covering "+range+"? Amounts and issue dates will follow the nearest preceding invoice. These records will not create PDF documents and will remain drafts until marked sent.";
+  var endpoint="/api/clients/"+encodeURIComponent(client.id)+(isPayment?"/payments/bulk":"/invoices/bulk");
+  var payload={};payload[isPayment?"payments":"invoices"]=batch.records;
+  openDialog(isPayment?"Add payment periods through "+monthLabel(throughMonth)+"?":"Add invoice periods through "+monthLabel(throughMonth)+"?",message,isPayment?"Add "+count+" payments":"Add "+count+" draft invoices",function(){
+    return clientRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},"Could not add the selected billing periods.")
+      .then(function(){ $("client-message").textContent="Added "+count+" "+(isPayment?"payment periods.":"invoice periods as drafts."); $("client-message").className="msg ok";return refreshClientData()});
+  });
+}
 function resetClientHistoryControls(){
   clientHistoryState={payments:{search:"",filter:"all",sort:"date-desc"},invoices:{search:"",filter:"all",sort:"date-desc"}};
   $("client-payment-history-search").value="";$("client-payment-history-filter").value="all";$("client-payment-history-sort").value="date-desc";
   $("client-invoice-history-search").value="";$("client-invoice-history-filter").value="all";$("client-invoice-history-sort").value="date-desc";
+  $("payment-through-month").value=currentMonth();$("invoice-through-month").value=currentMonth();
 }
 function renderSelectedClientHistory(type){
   var client=clients.find(function(item){return item.id===selectedClientId});
@@ -2069,6 +2138,8 @@ $("client-payments-tab").addEventListener("keydown",function(event){if(event.key
 $("client-invoices-tab").addEventListener("keydown",function(event){if(event.key==="ArrowLeft"||event.key==="Home"){event.preventDefault();setClientRecordTab("payments");$("client-payments-tab").focus()}});
 $("next-client-payment").addEventListener("click",function(){var client=clients.find(function(item){return item.id===selectedClientId});if(client)addNextClientPayment(client)});
 $("next-client-invoice").addEventListener("click",function(){var client=clients.find(function(item){return item.id===selectedClientId});if(client)addNextClientInvoice(client)});
+$("payment-add-through").addEventListener("click",function(){var client=clients.find(function(item){return item.id===selectedClientId});if(client)addClientHistoryThroughMonth(client,"payments",$("payment-through-month").value)});
+$("invoice-add-through").addEventListener("click",function(){var client=clients.find(function(item){return item.id===selectedClientId});if(client)addClientHistoryThroughMonth(client,"invoices",$("invoice-through-month").value)});
 [
   ["client-payment-history-search","payments","search","input"],
   ["client-payment-history-filter","payments","filter","change"],
