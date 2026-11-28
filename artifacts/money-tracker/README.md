@@ -15,14 +15,16 @@ Run these commands from the repository root:
 ```sh
 cp -n artifacts/money-tracker/.env.example artifacts/money-tracker/.env
 # Edit .env and enter MONGODB_URI, TRACKER_USER_ID, TRACKER_PASSWORD,
-# SESSION_SECRET, and CREDENTIALS_VAULT_PASSWORD.
+# SESSION_SECRET, CREDENTIALS_VAULT_PASSWORD, and VAPID settings.
 chmod 600 artifacts/money-tracker/.env
+npm run generate-vapid
+# Copy its three VAPID lines into artifacts/money-tracker/.env.
 npm install
 npm run build
 pm2 start ecosystem.config.cjs
 ```
 
-The root npm commands install and build only the money tracker, while pnpm keeps its existing whole-workspace behavior. The root PM2 config runs one process on port `3021` and reads its credentials from `artifacts/money-tracker/.env`. Install PM2 globally on the VPS if it is not already available. Set a long, random `SESSION_SECRET` and keep the `.env` file private. The MongoDB URI must point at the same database that was imported from Replit; the Replit secret values are not copied to your VPS automatically.
+The root npm commands install and build only the money tracker, while pnpm keeps its existing whole-workspace behavior. The root PM2 config runs one process on port `3021` and reads its credentials from `artifacts/money-tracker/.env`. Install PM2 globally on the VPS if it is not already available. Set `VAPID_SUBJECT` to `https://crm.airavatatechnologies.com` or a `mailto:` address; do not use localhost or HTTP. The `generate-vapid` script prints the subject and a new public/private key pair to the console only. Copy the private key to `.env` and never commit or share it. Set a long, random `SESSION_SECRET` and keep the `.env` file private. The MongoDB URI must point at the same database that was imported from Replit; the Replit secret values are not copied to your VPS automatically.
 
 The one-time importer is `npm run migrate:mongo`. It reads the legacy `data.json` and `documents/` files, imports all records and PDFs, and refuses to overwrite the tracker's MongoDB collections if they already contain data. The current Replit workspace migration has already been run before switching the app to MongoDB. Keep the original files as a separate recovery copy; the running app no longer reads or writes them.
 

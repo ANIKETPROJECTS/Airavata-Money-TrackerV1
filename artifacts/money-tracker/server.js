@@ -1,5 +1,5 @@
 import express from 'express';
-import { createECDH, createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { readFileSync, createWriteStream, mkdirSync, unlinkSync, existsSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
@@ -40,8 +40,10 @@ let documentBucket;
 let currentStore;
 let databaseHealthy = true;
 let databaseWriteQueue = Promise.resolve();
-const vapidKeys = deriveVapidKeys(sessionSecret);
-webPush.setVapidDetails(vapidSubject(), vapidKeys.publicKey, vapidKeys.privateKey);
+const vapidSubjectValue = process.env.VAPID_SUBJECT?.trim() || '';
+const vapidPublicKey = process.env.VAPID_PUBLIC_KEY?.trim() || '';
+const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY?.trim() || '';
+const pushEnabled = configureVapid();
 const sessionLifetimeMs = 3 * 24 * 60 * 60 * 1000;
 const sessionCookie = 'airavata_tracker_session';
 const activeSessions = new Map();
@@ -251,23 +253,51 @@ function validPushSubscription(subscription) {
     && typeof subscription.createdAt === 'string' && Number.isFinite(Date.parse(subscription.createdAt)));
 }
 
-function deriveVapidKeys(secret) {
-  const curveOrder = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
-  const digest = createHmac('sha256', secret).update('airavata-money-tracker-vapid-key-v1').digest();
-  const scalar = (BigInt(`0x${digest.toString('hex')}`) % (curveOrder - 1n)) + 1n;
-  const privateKey = Buffer.from(scalar.toString(16).padStart(64, '0'), 'hex');
-  const curve = createECDH('prime256v1');
-  curve.setPrivateKey(privateKey);
-  return {
-    publicKey: curve.getPublicKey(undefined, 'uncompressed').toString('base64url'),
-    privateKey: privateKey.toString('base64url')
-  };
+function isValidVapidSubject(subject) {
+  if (typeof subject !== 'string' || !subject.trim()) return false;
+  if (/^mailto:/i.test(subject)) return /^mailto:[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/i.test(subject);
+  try {
+    const url = new URL(subject);
+    const hostname = url.hostname.toLowerCase();
+    return url.protocol === 'https:'
+      && !url.username && !url.password
+      && hostname.includes('.')
+      && hostname !== 'localhost'
+      && !hostname.endsWith('.localhost')
+      && !hostname.endsWith('.local')
+      && !hostname.endsWith('.internal')
+      && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)
+      && !hostname.includes(':');
+  } catch {
+    return false;
+  }
 }
 
-function vapidSubject() {
-  const host = String(process.env.REPLIT_DOMAINS || process.env.REPLIT_DEV_DOMAIN || 'localhost')
-    .split(',')[0].trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  return `https://${host}`;
+function configureVapid() {
+  const variables = {
+    VAPID_SUBJECT: vapidSubjectValue,
+    VAPID_PUBLIC_KEY: vapidPublicKey,
+    VAPID_PRIVATE_KEY: vapidPrivateKey
+  };
+  const missing = Object.entries(variables).filter(([, value]) => !value).map(([name]) => name);
+  const validSubject = isValidVapidSubject(vapidSubjectValue);
+
+  if (!validSubject) {
+    process.stderr.write('VAPID_SUBJECT is missing or invalid. Set it to a mailto: address or a public https:// URL, not localhost or http://. Browser push is disabled.\n');
+  }
+  if (missing.length) {
+    process.stderr.write(`VAPID setup skipped; missing environment variable(s): ${missing.join(', ')}.\n`);
+    return false;
+  }
+  if (!validSubject) return false;
+
+  try {
+    webPush.setVapidDetails(vapidSubjectValue, vapidPublicKey, vapidPrivateKey);
+    return true;
+  } catch {
+    process.stderr.write('VAPID setup failed. Check VAPID_SUBJECT, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY; browser push is disabled.\n');
+    return false;
+  }
 }
 
 function localDateForZone(value, timeZone) {
@@ -547,7 +577,7 @@ function acknowledgeReminderNotifications(store, reminderId, timestamp = new Dat
 }
 
 async function sendReminderPushes(notifications, subscriptions) {
-  if (!notifications.length || !subscriptions.length) return;
+  if (!pushEnabled || !notifications.length || !subscriptions.length) return;
   const staleEndpoints = new Set();
   const payload = JSON.stringify({
     title: 'Airavata Management Software',
@@ -1467,7 +1497,12 @@ app.patch('/api/notifications/:id/acknowledge', (req, res) => {
 });
 
 app.use('/api/push', requireLogin);
-app.get('/api/push/public-key', (_req, res) => res.json({ publicKey: vapidKeys.publicKey }));
+app.get('/api/push/public-key', (_req, res) => {
+  if (!pushEnabled) {
+    return res.status(503).json({ error: 'Browser push is not configured. Set VAPID_SUBJECT, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY on the server.' });
+  }
+  res.json({ publicKey: vapidPublicKey });
+});
 app.post('/api/push/subscriptions', (req, res) => {
   const input = req.body?.subscription;
   if (!input || typeof input.endpoint !== 'string' || !input.keys

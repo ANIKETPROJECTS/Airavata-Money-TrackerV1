@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs",
-    "typecheck": "node --check server.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs",
+    "build": "node --check server.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs && node --check scripts/generate-vapid.js",
+    "typecheck": "node --check server.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs && node --check scripts/generate-vapid.js",
     "migrate:mongo": "node migrate-to-mongodb.js",
+    "generate-vapid": "node scripts/generate-vapid.js",
     "seed": "node seed.js"
   },
   "dependencies": {

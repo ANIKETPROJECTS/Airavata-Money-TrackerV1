@@ -57,3 +57,4 @@ Thumbs.db
 /artifacts/money-tracker/data.json.tmp
 /artifacts/money-tracker/documents/
 /artifacts/money-tracker/.env
+/artifacts/money-tracker/.env.example
