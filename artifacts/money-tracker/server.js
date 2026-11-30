@@ -52,6 +52,8 @@ const pushEnabled = configureVapid();
 const sessionLifetimeMs = 3 * 24 * 60 * 60 * 1000;
 const sessionCookie = 'airavata_tracker_session';
 const activeSessions = new Map();
+const sessionCollectionName = 'airavata_money_tracker_sessions';
+let sessionCollection;
 const loginAttempts = new Map();
 const credentialsVaultUnlocks = new Map();
 const credentialsVaultAttempts = new Map();
@@ -901,9 +903,17 @@ function readSession(req) {
   }
 }
 
-function hasValidSession(req) {
+async function hasValidSession(req) {
   const session = readSession(req);
-  return Boolean(session && activeSessions.get(session.id) === session.expiresAt);
+  if (!session) return false;
+  if (activeSessions.get(session.id) === session.expiresAt) return true;
+  if (!sessionCollection) return false;
+  const persisted = await sessionCollection.findOne({ _id: session.id });
+  if (!persisted || !(persisted.expiresAt instanceof Date)
+      || persisted.expiresAt.getTime() !== session.expiresAt
+      || persisted.expiresAt.getTime() <= Date.now()) return false;
+  activeSessions.set(session.id, session.expiresAt);
+  return true;
 }
 
 function isSecureRequest(req) {
@@ -917,8 +927,13 @@ function setSessionCookie(req, res, token) {
 }
 
 function requireLogin(req, res, next) {
-  if (!hasValidSession(req)) return res.status(401).json({ error: 'Please sign in to continue.' });
-  next();
+  hasValidSession(req).then(valid => {
+    if (!valid) return res.status(401).json({ error: 'Please sign in to continue.' });
+    next();
+  }).catch(() => {
+    process.stderr.write('Authentication session lookup failed.\n');
+    res.status(503).json({ error: 'Authentication is temporarily unavailable. Try again shortly.' });
+  });
 }
 
 function clearCredentialsVaultUnlock(token) {
@@ -948,11 +963,16 @@ function requireCredentialsVaultUnlock(req, res, next) {
   next();
 }
 
-app.get('/api/auth/session', (req, res) => {
-  res.json({ authenticated: hasValidSession(req) });
+app.get('/api/auth/session', async (req, res) => {
+  try {
+    res.json({ authenticated: await hasValidSession(req) });
+  } catch {
+    process.stderr.write('Authentication session lookup failed.\n');
+    res.status(503).json({ error: 'Authentication is temporarily unavailable. Try again shortly.' });
+  }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const now = Date.now();
   const key = req.socket.remoteAddress || 'unknown';
   let attempts = loginAttempts.get(key);
@@ -983,15 +1003,28 @@ app.post('/api/auth/login', (req, res) => {
     if (expiresAt <= now) activeSessions.delete(id);
   }
   const session = { id: randomUUID(), expiresAt: now + sessionLifetimeMs };
+  try {
+    await sessionCollection.deleteMany({ expiresAt: { $lte: new Date(now) } });
+    await sessionCollection.insertOne({ _id: session.id, expiresAt: new Date(session.expiresAt) });
+  } catch {
+    process.stderr.write('Authentication session could not be saved.\n');
+    return res.status(503).json({ error: 'Sign-in is temporarily unavailable. Try again shortly.' });
+  }
   activeSessions.set(session.id, session.expiresAt);
   const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
   setSessionCookie(req, res, `${payload}.${signSession(payload)}`);
   res.json({ authenticated: true });
 });
 
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', async (req, res) => {
   const session = readSession(req);
   if (session) {
+    try {
+      await sessionCollection.deleteOne({ _id: session.id });
+    } catch {
+      process.stderr.write('Authentication session could not be revoked.\n');
+      return res.status(503).json({ error: 'Sign-out is temporarily unavailable. Try again shortly.' });
+    }
     activeSessions.delete(session.id);
     for (const [token, unlocked] of credentialsVaultUnlocks) {
       if (unlocked.sessionId === session.id) clearCredentialsVaultUnlock(token);
@@ -1789,6 +1822,7 @@ async function startServer() {
   await mongoClient.connect();
   const database = mongoClient.db();
   stateCollection = database.collection(stateCollectionName);
+  sessionCollection = database.collection(sessionCollectionName);
   documentBucket = new GridFSBucket(database, { bucketName: documentBucketName });
   const persisted = await stateCollection.findOne({ _id: stateDocumentId });
   if (!persisted || !persisted.state) {

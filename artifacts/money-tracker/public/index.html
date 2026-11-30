@@ -657,7 +657,7 @@ td.note{color:#344256}
       <label>Install command<input name="installCommand" maxlength="200" required value="npm install" placeholder="npm install"></label>
       <label>Build command<input name="buildCommand" maxlength="200" required value="npm run build" placeholder="npm run build"></label>
       <label>Start command<input name="startCommand" maxlength="200" required value="npm start" placeholder="npm start"></label>
-      <p class="deployment-command-hint">Commands are limited to package-manager scripts; shell chaining and arbitrary terminal commands are not accepted.</p>
+      <p class="deployment-command-hint">Start commands may use a package-manager script or the approved PM2 ecosystem commands. Shell chaining and arbitrary terminal commands are not accepted.</p>
       <div class="deployment-form-actions deployment-wide">
         <button class="page-button" id="deployment-project-cancel" type="button">Cancel</button>
         <button class="btn g" id="deployment-project-save" type="submit">Save project</button>
@@ -2504,6 +2504,8 @@ function applyDeploymentProjectStatusGroups(groups,replaceAll){
       deploymentProjectStatuses[project.projectId]={
         status:project.status,
         uptimeMs:project.uptimeMs,
+        pid:project.pid||null,
+        restartCount:Number.isInteger(project.restartCount)?project.restartCount:null,
         error:group.error||"",
         refreshedAt:group.refreshedAt||""
       };
@@ -2545,8 +2547,68 @@ function connectDeploymentActionStream(action){
   };
   source.onerror=function(){
     var current=deploymentActionStates[action.projectId];
+    if(current&&current.restartingSelf&&current.status==="running"){
+      source.close();delete deploymentActionSources[action.actionId];
+      recoverSelfRestartAction(current);return;
+    }
     if(current&&current.status!=="running"){source.close();delete deploymentActionSources[action.actionId]}
   };
+}
+function recoverSelfRestartAction(action){
+  if(!action||!action.restartingSelf||action.recoveryStarted)return;
+  action.recoveryStarted=true;action.status="running";action.currentStep="Waiting for the CRM to restart";
+  activeDeploymentActionsByProject[action.projectId]=action;renderDeploymentServers();
+  var attempts=0,startedAt=Date.now();
+  function finish(status,message,projectStatus){
+    action.status=status;action.message=message;action.failedStep=status==="success"?null:"Restarting";
+    action.completedAt=new Date().toISOString();action.durationMs=Date.now()-Date.parse(action.startedAt||action.completedAt);
+    action.lastLines=(action.outputLines||[]).slice(-20);
+    if(projectStatus)action.message+=" PM2 status: "+projectStatus.status+".";
+    delete activeDeploymentActionsByProject[action.projectId];renderDeploymentServers();
+  }
+  function poll(){
+    attempts++;
+    fetch("/api/auth/session",{credentials:"include",cache:"no-store",headers:{Accept:"application/json"}})
+      .then(function(response){if(!response.ok)throw new Error("App is starting.");return response.json()})
+      .then(function(session){
+        if(!session.authenticated)throw new Error("Waiting for the saved session to be available.");
+        return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(action.projectId)+"/action",{},"Waiting for the action service.")
+          .then(function(data){
+            if(data&&data.action&&data.action.status!=="running"){
+              var result=data.action;result.events=Array.isArray(result.events)?result.events:action.events||[];
+              deploymentActionStates[action.projectId]=result;delete activeDeploymentActionsByProject[action.projectId];
+              var source=deploymentActionSources[action.actionId];if(source)source.close();delete deploymentActionSources[action.actionId];
+              renderDeploymentServers();return {complete:true};
+            }
+            return requestDeploymentProjectStatus(action.serverId).then(function(groups){
+              var projectStatus=(groups||[]).flatMap(function(group){return group.projects||[]}).find(function(item){return item.projectId===action.projectId});
+              var changed=projectStatus&&(
+                (action.selfPm2PidBefore&&projectStatus.pid&&action.selfPm2PidBefore!==projectStatus.pid)
+                ||(Number.isInteger(action.selfRestartCountBefore)&&Number.isInteger(projectStatus.restartCount)&&projectStatus.restartCount>action.selfRestartCountBefore)
+              );
+              if(projectStatus&&projectStatus.status==="online"&&(changed||(!action.selfPm2PidBefore&&!Number.isInteger(action.selfRestartCountBefore)))){
+                finish("success","CRM process restarted and PM2 reports it online.",projectStatus);
+                return {complete:true};
+              }
+              return {complete:false,projectStatus:projectStatus};
+            });
+          });
+      })
+      .then(function(result){
+        if(result&&result.complete)return;
+        if(attempts>=15||Date.now()-startedAt>90_000){
+          finish("failed","Could not confirm that the CRM process returned after its self-restart.",result&&result.projectStatus);return;
+        }
+        setTimeout(poll,4_000);
+      })
+      .catch(function(){
+        if(attempts>=15||Date.now()-startedAt>90_000){
+          finish("failed","The CRM did not return in time to confirm its self-restart.");return;
+        }
+        setTimeout(poll,4_000);
+      });
+  }
+  setTimeout(poll,3_500);
 }
 function loadDeploymentActionState(projectId,subscribe){
   if(!projectId)return Promise.resolve();
@@ -2554,7 +2616,9 @@ function loadDeploymentActionState(projectId,subscribe){
     .then(function(data){
       var action=data&&data.action;
       if(!action){
-        delete deploymentActionStates[projectId];delete activeDeploymentActionsByProject[projectId];
+        var previous=deploymentActionStates[projectId];
+        if(previous&&previous.restartingSelf&&previous.status==="running")recoverSelfRestartAction(previous);
+        else if(!previous)delete activeDeploymentActionsByProject[projectId];
       }else{
         action.events=Array.isArray(action.events)?action.events:[];
         action.lastEventId=action.events.reduce(function(max,event){return Math.max(max,Number(event.id)||0)},0);
@@ -2565,6 +2629,7 @@ function loadDeploymentActionState(projectId,subscribe){
           var source=deploymentActionSources[action.actionId];if(source)source.close();delete deploymentActionSources[action.actionId];
         }
         if(subscribe&&action.status==="running")connectDeploymentActionStream(action);
+        if(action.restartingSelf&&action.status==="running")recoverSelfRestartAction(action);
       }
       renderDeploymentServers();
     })
@@ -2575,6 +2640,9 @@ function loadDeploymentActiveActions(){
     .then(function(actions){
       activeDeploymentActionsByProject={};
       (Array.isArray(actions)?actions:[]).forEach(function(action){activeDeploymentActionsByProject[action.projectId]=action});
+      Object.values(deploymentActionStates).forEach(function(action){
+        if(action&&action.restartingSelf&&action.status==="running")recoverSelfRestartAction(action);
+      });
       renderDeploymentServers();
       if(selectedDeploymentProjectId)return loadDeploymentActionState(selectedDeploymentProjectId,true);
     })
@@ -2593,7 +2661,7 @@ function applyDeploymentActionEvent(projectId,actionId,event){
   if(action.events.length>1000)action.events.splice(0,action.events.length-1000);
   if(event.type==="started"){
     action.status="running";action.action=event.action;action.startedAt=event.startedAt||action.startedAt;
-    action.startedBy=event.startedBy||"Administrator";
+    action.startedBy=event.startedBy||"Administrator";action.serverId=event.serverId||action.serverId;
   }else if(event.type==="step"){
     action.status="running";action.currentStep=event.step;
   }else if(event.type==="output"){
@@ -2609,6 +2677,12 @@ function applyDeploymentActionEvent(projectId,actionId,event){
   }else if(event.type==="notice"){
     if(/cancellation requested/i.test(event.text||""))action.cancelling=true;
     if(/rollback is restoring/i.test(event.text||""))action.currentStep="Rollback in progress";
+    if(event.restartingSelf){
+      action.restartingSelf=true;action.selfPm2PidBefore=event.pm2PidBefore||null;
+      action.selfRestartCountBefore=Number.isInteger(event.restartCountBefore)?event.restartCountBefore:null;
+      var source=deploymentActionSources[actionId];if(source)source.close();delete deploymentActionSources[actionId];
+      recoverSelfRestartAction(action);
+    }
   }
   activeDeploymentActionsByProject[projectId]=action.status==="running"?action:undefined;
   if(action.status!=="running")delete activeDeploymentActionsByProject[projectId];

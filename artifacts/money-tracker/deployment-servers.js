@@ -127,7 +127,11 @@ function validPackageScriptCommand(value, allowStartAlias = false) {
     new RegExp(`^(?:npm|pnpm) run ${script}$`),
     new RegExp(`^yarn (?:run )?${script}$`)
   ];
-  if (allowStartAlias) patterns.push(/^(?:npm|pnpm|yarn) start$/);
+  if (allowStartAlias) {
+    patterns.push(/^(?:npm|pnpm|yarn) start$/);
+    patterns.push(/^pm2 start ecosystem\.config\.cjs$/);
+    patterns.push(/^pm2 startOrRestart ecosystem\.config\.cjs$/);
+  }
   return patterns.some(pattern => pattern.test(value));
 }
 
@@ -566,7 +570,8 @@ function parsePm2Processes(output) {
     name: typeof process?.pm2_env?.name === 'string' ? process.pm2_env.name : (typeof process?.name === 'string' ? process.name : ''),
     status: typeof process?.pm2_env?.status === 'string' ? process.pm2_env.status.toLowerCase() : 'unknown',
     uptime: Number(process?.pm2_env?.pm_uptime),
-    restartCount: Number(process?.pm2_env?.restart_time)
+    restartCount: Number(process?.pm2_env?.restart_time),
+    pid: Number(process?.pid || process?.pm2_env?.pm_pid)
   }));
 }
 
@@ -581,7 +586,9 @@ function projectRuntimeStatus(project, processes) {
   return {
     projectId: project.id,
     status,
-    uptimeMs: activeProcess ? Math.max(0, Date.now() - activeProcess.uptime) : null
+    uptimeMs: activeProcess ? Math.max(0, Date.now() - activeProcess.uptime) : null,
+    pid: activeProcess?.pid || null,
+    restartCount: Math.max(0, ...matches.map(process => Number.isInteger(process.restartCount) ? process.restartCount : 0))
   };
 }
 
@@ -666,6 +673,9 @@ function publicDeploymentAction(action, includeEvents = false) {
     failedStep: action.failedStep || null,
     rollbackSucceeded: action.rollbackSucceeded ?? null,
     cancelling: action.cancelRequested || false,
+    restartingSelf: action.restartingSelf || false,
+    selfPm2PidBefore: action.selfPm2PidBefore || null,
+    selfRestartCountBefore: Number.isInteger(action.selfRestartCountBefore) ? action.selfRestartCountBefore : null,
     durationMs: action.durationMs || null,
     message: action.message || '',
     lastLines: action.outputLines.slice(-20)
@@ -880,6 +890,37 @@ async function checkDeploymentHealth(action, project, step) {
   return pm2HealthStatus(jsonOutput, project);
 }
 
+async function getCurrentPm2Target(action, project) {
+  if (!/^\d+$/.test(String(process.env.pm_id || ''))) return null;
+  const result = await runDeploymentCommand(
+    action,
+    project,
+    "printf '\\n__AMS_PM2_JSON_BEGIN__\\n'; pm2 jlist",
+    'Safety check',
+    { suppressOutput: true }
+  );
+  const jsonOutput = result.stdout.split('__AMS_PM2_JSON_BEGIN__').pop() || '';
+  const target = parsePm2Processes(jsonOutput).find(entry => entry.name === project.pm2Name);
+  return target?.pid === process.pid ? target : null;
+}
+
+function notifySelfRestart(action, processInfo) {
+  action.restartingSelf = true;
+  action.selfPm2PidBefore = processInfo.pid;
+  action.selfRestartCountBefore = processInfo.restartCount;
+  sendDeploymentActionEvent(action, {
+    type: 'notice',
+    text: 'This action is restarting the CRM process serving this page. The live stream will pause briefly while the app comes back and PM2 is checked.',
+    restartingSelf: true,
+    pm2PidBefore: processInfo.pid,
+    restartCountBefore: processInfo.restartCount
+  });
+  for (const response of action.subscribers) {
+    if (!response.writableEnded) response.end();
+  }
+  action.subscribers.clear();
+}
+
 async function performProjectUpdate(action, project, store, save) {
   let commitBefore = null;
   let commitAfter = null;
@@ -1064,8 +1105,19 @@ async function executeDeploymentAction(action, store, project, server, credentia
       server.updatedAt = new Date().toISOString();
       await save(store, false);
     }
+    sendActionStep(action, 'Safety check');
+    const currentPm2Target = await getCurrentPm2Target(action, project);
     if (action.action === 'update') {
-      result = await performProjectUpdate(action, project, store, save);
+      if (currentPm2Target) {
+        result = {
+          status: 'failed',
+          message: 'Safety stop: this project is the process serving the Deployment Manager. Update it from a separate controller or the VPS shell so the updater can remain available to verify health and rollback.',
+          failedStep: 'Safety check',
+          rollbackSucceeded: null
+        };
+      } else {
+        result = await performProjectUpdate(action, project, store, save);
+      }
       setLastDeployResult(project, result, Date.now() - Date.parse(action.startedAt));
       if (result.status !== 'success') addDeploymentFailureNotification(store, project, result.message);
       try {
@@ -1076,6 +1128,10 @@ async function executeDeploymentAction(action, store, project, server, credentia
       }
     } else {
       sendActionStep(action, 'Restarting');
+      if (currentPm2Target) {
+        notifySelfRestart(action, currentPm2Target);
+        await new Promise(resolve => setTimeout(resolve, 1_000));
+      }
       await runDeploymentCommand(action, project, `pm2 restart ${shellQuote(project.pm2Name)} && pm2 save`, 'Restarting');
       result = { status: 'success', message: `Restarted ${project.pm2Name} and saved the PM2 process list.` };
     }
@@ -1088,7 +1144,7 @@ async function executeDeploymentAction(action, store, project, server, credentia
       failedStep: error.step || action.currentStep || 'Connecting'
     };
     if (action.action === 'update') {
-      if (action.currentStep === 'Connecting to VPS') {
+      if (action.currentStep === 'Connecting to VPS' || action.currentStep === 'Safety check') {
         result.status = 'failed';
         result.rollbackSucceeded = null;
         result.message = `${result.message} No project commands ran, so no rollback was needed.`;
@@ -1402,7 +1458,14 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     deploymentActions.set(action.id, action);
     activeDeploymentActions.set(project.id, action);
     latestDeploymentActionByProject.set(project.id, action.id);
-    sendDeploymentActionEvent(action, { type: 'started', action: action.action, projectId: project.id, startedBy: action.startedBy, startedAt: now });
+    sendDeploymentActionEvent(action, {
+      type: 'started',
+      action: action.action,
+      projectId: project.id,
+      serverId: server.id,
+      startedBy: action.startedBy,
+      startedAt: now
+    });
     action.timeoutTimer = setTimeout(() => {
       action.timedOut = true;
       action.cancelRequested = true;
@@ -1431,7 +1494,7 @@ export function registerDeploymentServerRoutes(app, dependencies) {
       if (!res.writableEnded) res.write(`id: ${event.id}\ndata: ${JSON.stringify(event.payload)}\n\n`);
     };
     action.events.filter(event => event.id > cursor).forEach(writeEvent);
-    if (action.status !== 'running') return res.end();
+    if (action.status !== 'running' || action.restartingSelf) return res.end();
     action.subscribers.add(res);
     const heartbeat = setInterval(() => {
       if (!res.writableEnded) res.write(': keep-alive\n\n');
