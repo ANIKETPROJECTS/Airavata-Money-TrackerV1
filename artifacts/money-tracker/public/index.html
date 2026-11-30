@@ -429,6 +429,22 @@ td.note{color:#344256}
 .deployment-project-detail{margin:0;padding:10px;border-radius:8px;background:#f8fafc;color:#344256;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .deployment-project-detail strong{display:block;color:#66758a;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 .deployment-project-details .deployment-card-actions{margin-top:auto;padding-top:6px}
+.deployment-actions-section{padding-top:8px;border-top:1px solid var(--line)}
+.deployment-actions-section h3{margin:0 0 8px;font-size:13px}
+.deployment-action-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.deployment-action-buttons button{flex:1;min-width:130px}
+.deployment-action-log{border:1px solid var(--line);border-radius:10px;background:#f8fafc;padding:11px;min-height:95px}
+.deployment-action-log h3{margin:0 0 7px;font-size:13px}
+.deployment-action-progress{display:flex;align-items:center;gap:8px;color:#344256;font-size:12px}
+.deployment-action-progress.running:before{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:#1671c5;box-shadow:0 0 0 4px #d9eaff;animation:deploymentPulse 1.2s infinite}
+.deployment-action-timer{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.deployment-action-output{max-height:300px;overflow:auto;margin:10px 0 0;padding:10px;border-radius:7px;background:#111827;color:#e5e7eb;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.deployment-action-result{margin:9px 0 0;padding:9px;border-radius:7px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.deployment-action-result.success{background:var(--green-bg);color:#17663c}
+.deployment-action-result.failure{background:var(--red-bg);color:#9e211a}
+.deployment-action-cancel{margin-top:9px}
+.deployment-action-note{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
+@keyframes deploymentPulse{50%{opacity:.45;transform:scale(.8)}}
 .deployment-project-form{margin:16px 0}
 .deployment-command-hint{grid-column:1/-1;margin:-5px 0 0;color:var(--muted);font-size:11px}
 ::selection{background:#d9eaff;color:#14365f}
@@ -908,7 +924,8 @@ var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEdi
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
 var deploymentServers=[],deploymentProjects=[],deploymentProjectStatuses={},deploymentServerStatus={},selectedDeploymentProjectId=null;
-var editingDeploymentServerId=null,editingDeploymentProjectId=null,deploymentTestToken="",loadingDeploymentServers=false,loadingDeploymentProjects=false;
+var deploymentActionStates={},activeDeploymentActionsByProject={},deploymentActionSources={};
+var editingDeploymentServerId=null,editingDeploymentProjectId=null,deploymentTestToken="",loadingDeploymentServers=false,loadingDeploymentProjects=false,deploymentProjectsLoadPromise=null;
 var credentialListState={search:"",sort:"label"};
 var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
 var reminders=[],reminderNotifications=[],editingReminderId=null,reschedulingReminder=false,cancelingReminderId=null,activeReminderAlertId=null;
@@ -1519,7 +1536,7 @@ function triggerDateOnlyReminders(){
   return clientRequest("/api/reminders/trigger-date-only",{method:"POST"},"Could not check date-only reminders.").then(function(){return null});
 }
 function processReminderAlerts(){
-  var pending=reminderNotifications.filter(function(item){return!item.acknowledgedAt});
+  var pending=reminderNotifications.filter(function(item){return!item.acknowledgedAt&&item.type!=="deployment"});
   if(activeReminderAlertId&&!pending.some(function(item){return item.id===activeReminderAlertId})){
     stopReminderAlert();
   }
@@ -1551,6 +1568,24 @@ function acknowledgeReminderAlert(){
     .finally(function(){button.disabled=false});
 }
 function setReminderViewFromNotification(notification){
+  if(notification.type==="deployment"){
+    var openProject=function(){
+      selectedDeploymentProjectId=notification.deploymentProjectId;
+      show("deployments");loadDeploymentServers();
+      loadDeploymentProjects(true).then(function(){
+        if(!deploymentProjects.some(function(project){return project.id===notification.deploymentProjectId})){
+          openDialog("Project is unavailable","This deployment notification remains in history, but its project no longer exists.","Close");
+          return;
+        }
+        renderDeploymentServers();loadDeploymentActionState(notification.deploymentProjectId,true);
+      });
+    };
+    if(notification.acknowledgedAt){openProject();return}
+    clientRequest("/api/notifications/"+encodeURIComponent(notification.id)+"/acknowledge",{method:"PATCH"},"Could not acknowledge the deployment notification.")
+      .then(function(updated){notification.acknowledgedAt=updated.acknowledgedAt;renderNotifications();openProject()})
+      .catch(function(error){deploymentMessage(error.message||"Could not acknowledge the deployment notification.",true)});
+    return;
+  }
   var reminder=reminders.find(function(item){return item.id===notification.reminderId});
   if(!notification.acknowledgedAt){show("notifications");processReminderAlerts();return}
   if(reminder){show("reminders");viewReminder(reminder)}
@@ -1564,11 +1599,11 @@ function renderNotifications(){
   if(!reminderNotifications.length)return empty(box,"No notifications yet. Reminder alerts will appear here.");
   if(!rows.length)return empty(box,"No notifications match this filter.");
   table(box,rows,[
-    {h:"Reminder",cls:"note",cell:function(td,n){td.textContent=n.title}},
-    {h:"Scheduled for",cell:function(td,n){td.textContent=reminderDateLabel(n)}},
+    {h:"Notification",cls:"note",cell:function(td,n){td.textContent=n.title}},
+    {h:"Scheduled / recorded",cell:function(td,n){td.textContent=n.type==="deployment"?"Failure recorded · "+fmtDate(n.date):reminderDateLabel(n)}},
     {h:"Received",cell:function(td,n){td.textContent=new Date(n.createdAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
     {h:"Status",cell:function(td,n){td.appendChild(el("span","reminder-status "+(n.acknowledgedAt?"completed":"due"),n.acknowledgedAt?"Acknowledged":"Needs acknowledgement"))}},
-    {h:"Action",num:true,cell:function(td,n){var button=el("button","inline-action",n.acknowledgedAt?"View reminder":"Open alert");button.type="button";button.addEventListener("click",function(){setReminderViewFromNotification(n)});td.appendChild(button)}}
+    {h:"Action",num:true,cell:function(td,n){var button=el("button","inline-action",n.type==="deployment"?(n.acknowledgedAt?"View project":"Open project"):(n.acknowledgedAt?"View reminder":"Open alert"));button.type="button";button.addEventListener("click",function(){setReminderViewFromNotification(n)});td.appendChild(button)}}
   ]);
 }
 function updatePushStatus(){
@@ -2223,17 +2258,20 @@ function loadDeploymentServers(){
     .finally(function(){loadingDeploymentServers=false});
 }
 function loadDeploymentProjects(refreshStatuses){
-  if(loadingDeploymentProjects)return Promise.resolve();
+  if(loadingDeploymentProjects)return deploymentProjectsLoadPromise||Promise.resolve();
   loadingDeploymentProjects=true;
-  return deploymentRequest("/api/deployment-projects",{},"Could not load projects.")
+  deploymentProjectsLoadPromise=deploymentRequest("/api/deployment-projects",{},"Could not load projects.")
     .then(function(data){
       if(!Array.isArray(data))throw new Error("Unexpected project list response.");
       deploymentProjects=data;
       renderDeploymentServers();
-      if(refreshStatuses)return refreshAllDeploymentProjectStatuses();
+      return loadDeploymentActiveActions().then(function(){
+        if(refreshStatuses)return refreshAllDeploymentProjectStatuses();
+      });
     })
     .catch(function(error){deploymentMessage(error.message||"Could not load projects.",true)})
-    .finally(function(){loadingDeploymentProjects=false});
+    .finally(function(){loadingDeploymentProjects=false;deploymentProjectsLoadPromise=null});
+  return deploymentProjectsLoadPromise;
 }
 function formatProjectUptime(milliseconds){
   if(!Number.isFinite(milliseconds)||milliseconds<0)return"";
@@ -2254,7 +2292,10 @@ function projectStatusLabel(status){
 function deploymentLastProjectResult(project){
   var result=project.lastDeploy;
   if(!result||result.status==="never")return"Last deploy: Not deployed yet";
-  return "Last deploy: "+(result.status==="success"?"Succeeded":"Failed")+" · "+(result.completedAt?deploymentTime(result.completedAt):"time unknown")+(result.message?" · "+result.message:"");
+  var status=result.status==="success"?"Succeeded"
+    :result.status==="failed_rolled_back"?"Failed; previous commit restored"
+      :result.status==="failed_rollback_failed"?"Failed; rollback failed":"Failed";
+  return "Last deploy: "+status+" · "+(result.completedAt?deploymentTime(result.completedAt):"time unknown")+(result.message?" · "+result.message:"");
 }
 function updateDeploymentProjectServerOptions(){
   var select=$("deployment-project-form").elements.namedItem("serverId");
@@ -2273,11 +2314,81 @@ function renderDeploymentProject(project,container){
   row.type="button";row.setAttribute("aria-pressed",selected?"true":"false");
   var label=el("span",""),title=el("span","deployment-project-row-name",project.name);
   var server=deploymentServers.find(function(item){return item.id===project.serverId});
-  var meta=el("span","deployment-project-row-meta",server?server.name:"Server unavailable");
-  var current=deploymentProjectStatuses[project.id],badgeInfo=projectStatusLabel(current&&current.status),badge=el("span","deployment-status "+badgeInfo.className,badgeInfo.label);
+  var active=activeDeploymentActionsByProject[project.id];
+  var meta=el("span","deployment-project-row-meta",active
+    ?(active.action==="update"?"Update":"Restart")+" in progress by "+(active.startedBy||"Administrator")
+    :(server?server.name:"Server unavailable"));
+  var current=deploymentProjectStatuses[project.id],badgeInfo=active
+    ?{label:active.action==="update"?"Updating":"Restarting",className:"never"}
+    :projectStatusLabel(current&&current.status),badge=el("span","deployment-status "+badgeInfo.className,badgeInfo.label);
   label.append(title,meta);row.append(label,badge);
-  row.addEventListener("click",function(){selectedDeploymentProjectId=project.id;renderDeploymentServers()});
+  row.addEventListener("click",function(){selectedDeploymentProjectId=project.id;renderDeploymentServers();loadDeploymentActionState(project.id,true)});
   container.appendChild(row);
+}
+function formatDeploymentActionDuration(milliseconds){
+  var seconds=Math.max(0,Math.floor(milliseconds/1000)),minutes=Math.floor(seconds/60);
+  return String(minutes).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+}
+function deploymentActionTranscript(action){
+  return (action.events||[]).map(function(event){
+    if(event.type==="step")return"\n\n▶ "+event.step+"\n";
+    if(event.type==="output")return event.text||"";
+    if(event.type==="notice")return"\n"+(event.text||"")+"\n";
+    return"";
+  }).join("");
+}
+function renderDeploymentProjectActions(project){
+  var section=el("section","deployment-actions-section"),active=activeDeploymentActionsByProject[project.id];
+  section.appendChild(el("h3","","Actions"));
+  var buttons=el("div","deployment-action-buttons");
+  var update=el("button","btn","Update project"),restart=el("button","page-button","Restart project");
+  update.type=restart.type="button";
+  update.title="Reset to the selected origin branch, install and build, restart PM2, then check that it stays online.";
+  restart.title="Restart this PM2 process and save the PM2 process list.";
+  update.disabled=restart.disabled=Boolean(active);
+  update.addEventListener("click",function(){confirmDeploymentAction(project,"update")});
+  restart.addEventListener("click",function(){confirmDeploymentAction(project,"restart")});
+  buttons.append(update,restart);section.appendChild(buttons);
+  section.appendChild(el("p","deployment-action-note","Update discards tracked local changes. Automatic rollback can restore a commit, but cannot recover uncommitted files."));
+  return section;
+}
+function renderDeploymentActionLog(project){
+  var panel=el("section","deployment-action-log"),action=deploymentActionStates[project.id];
+  panel.appendChild(el("h3","","Live output"));
+  if(!action){
+    panel.appendChild(el("p","deployment-server-meta","Action output will appear here when Update or Restart starts."));
+    return panel;
+  }
+  var running=action.status==="running",currentStep=action.currentStep||"Connecting to VPS";
+  var progress=el("div","deployment-action-progress"+(running?" running":""));
+  progress.appendChild(el("span","",running?currentStep:(action.status==="success"?"Finished successfully":action.status==="cancelled"?"Cancelled":"Finished")));
+  var duration=running?Date.now()-Date.parse(action.startedAt):(action.durationMs||0);
+  var timer=el("span","deployment-action-timer",formatDeploymentActionDuration(duration));
+  timer.dataset.startedAt=running?action.startedAt:"";progress.appendChild(timer);panel.appendChild(progress);
+  var transcript=deploymentActionTranscript(action);
+  if(transcript)panel.appendChild(el("pre","deployment-action-output",transcript));
+  if(!running&&action.message){
+    var success=action.status==="success";
+    var result=el("div","deployment-action-result "+(success?"success":"failure"),action.message);
+    if(!success&&action.failedStep)result.appendChild(el("div","","Failed step: "+action.failedStep));
+    if(!success&&action.action==="update")result.appendChild(el("div","",action.rollbackSucceeded===true?"Rollback: previous commit restored.":action.rollbackSucceeded===false?"Rollback: failed or unavailable.":"Rollback was not needed."));
+    panel.appendChild(result);
+    if(!success&&action.lastLines&&action.lastLines.length){
+      panel.appendChild(el("p","deployment-action-note","Last 20 output lines"));
+      panel.appendChild(el("pre","deployment-action-output",action.lastLines.join("\n")));
+    }
+  }
+  if(running){
+    var cancel=el("button","page-button deployment-action-cancel","Cancel action");cancel.type="button";
+    cancel.disabled=String(currentStep).startsWith("Rollback")||Boolean(action.cancelling);
+    if(action.cancelling)cancel.textContent="Cancelling…";
+    if(String(currentStep).startsWith("Rollback"))cancel.title="The rollback is restoring the previous version.";
+    else if(action.cancelling)cancel.title="Cancellation is in progress.";
+    cancel.addEventListener("click",function(){cancelDeploymentAction(project.id,action.actionId,cancel)});
+    panel.appendChild(cancel);
+    panel.appendChild(el("p","deployment-action-note","Running as "+(action.startedBy||"Administrator")+". The action continues if you leave this page."));
+  }
+  return panel;
 }
 function renderDeploymentProjectDetails(){
   var panel=$("deployment-project-details");panel.textContent="";
@@ -2288,7 +2399,8 @@ function renderDeploymentProjectDetails(){
     return;
   }
   var server=deploymentServers.find(function(item){return item.id===project.serverId});
-  var current=deploymentProjectStatuses[project.id],badgeInfo=projectStatusLabel(current&&current.status);
+  var current=deploymentProjectStatuses[project.id],active=activeDeploymentActionsByProject[project.id];
+  var badgeInfo=active?{label:active.action==="update"?"Updating":"Restarting",className:"never"}:projectStatusLabel(current&&current.status);
   panel.appendChild(el("div","deployment-server-head"));
   panel.lastChild.append(el("h2","",project.name),el("span","deployment-status "+badgeInfo.className,badgeInfo.label));
   function detail(label,value){
@@ -2302,7 +2414,9 @@ function renderDeploymentProjectDetails(){
   detail("Install command",project.installCommand);
   detail("Build command",project.buildCommand);
   detail("Start command",project.startCommand);
-  var liveStatus=current&&current.status==="online"&&Number.isFinite(current.uptimeMs)
+  var liveStatus=active
+    ?(active.action==="update"?"Update":"Restart")+" in progress by "+(active.startedBy||"Administrator")+(active.currentStep?" · "+active.currentStep:"")
+    :current&&current.status==="online"&&Number.isFinite(current.uptimeMs)
     ?"Online · uptime "+formatProjectUptime(current.uptimeMs)
     :current&&current.status==="missing"?"PM2 does not currently list this process."
       :current&&current.status==="unavailable"?(current.error||"Could not read PM2 status.")
@@ -2311,17 +2425,27 @@ function renderDeploymentProjectDetails(){
             :"Live PM2 status has not been checked yet.";
   detail("Live PM2 status",liveStatus);
   detail("Last deploy result",deploymentLastProjectResult(project).replace(/^Last deploy: /,""));
+  if(project.lastDeploy&&project.lastDeploy.commitBefore)detail("Previous commit",project.lastDeploy.commitBefore);
+  if(project.lastDeploy&&project.lastDeploy.commitAfter)detail("Current commit after action",project.lastDeploy.commitAfter);
   var refreshed=deploymentServerStatus[project.serverId];
   if(refreshed&&refreshed.refreshedAt)detail("Status refreshed",deploymentTime(refreshed.refreshedAt));
+  panel.appendChild(renderDeploymentProjectActions(project));
+  panel.appendChild(renderDeploymentActionLog(project));
   var actions=el("div","deployment-card-actions");
   var editButton=el("button","page-button","Edit project"),deleteButton=el("button","inline-action","Delete project");
   editButton.type=deleteButton.type="button";deleteButton.classList.add("del");
+  var active=activeDeploymentActionsByProject[project.id];
+  editButton.disabled=deleteButton.disabled=Boolean(active);
+  if(active){editButton.title=deleteButton.title="Wait for the running action to finish."}
   editButton.addEventListener("click",function(){openDeploymentProjectEditor(project)});
   deleteButton.addEventListener("click",function(){confirmDeleteDeploymentProject(project)});
   actions.append(editButton,deleteButton);panel.appendChild(actions);
 }
 function renderDeploymentServers(){
   var box=$("deployment-server-list");
+  $("deployment-test-all").disabled=Object.keys(activeDeploymentActionsByProject).length>0;
+  if($("deployment-test-all").disabled)$("deployment-test-all").title="Wait for the running project action to finish.";
+  else $("deployment-test-all").removeAttribute("title");
   updateDeploymentProjectServerOptions();
   if(!deploymentProjects.some(function(project){return project.id===selectedDeploymentProjectId}))selectedDeploymentProjectId=deploymentProjects.length?deploymentProjects[0].id:null;
   if(!deploymentServers.length){empty(box,"No VPS servers saved yet. Add a server to get started.");renderDeploymentProjectDetails();return}
@@ -2340,7 +2464,12 @@ function renderDeploymentServers(){
     var editButton=el("button","page-button","Edit");editButton.type="button";
     var deleteButton=el("button","inline-action","Delete");deleteButton.type="button";deleteButton.classList.add("del");
     var projects=deploymentProjects.filter(function(project){return project.serverId===server.id});
+    var serverActionRunning=projects.some(function(project){return Boolean(activeDeploymentActionsByProject[project.id])});
     if(projects.length){deleteButton.disabled=true;deleteButton.title="Move or delete this server’s projects first."}
+    if(serverActionRunning){
+      editButton.disabled=testButton.disabled=true;
+      editButton.title=testButton.title="Wait for the server’s running project action to finish.";
+    }
     testButton.addEventListener("click",function(){testSavedDeploymentServer(server.id,testButton)});
     editButton.addEventListener("click",function(){openDeploymentEditor(server)});
     if(!projects.length)deleteButton.addEventListener("click",function(){confirmDeleteDeploymentServer(server)});
@@ -2351,6 +2480,8 @@ function renderDeploymentServers(){
     var groupActions=el("div","deployment-project-group-actions");
     var addProject=el("button","page-button","Add project"),refresh=el("button","page-button","Refresh PM2 status");
     addProject.type=refresh.type="button";
+    refresh.disabled=serverActionRunning;
+    if(serverActionRunning)refresh.title="PM2 status refresh is paused while a project action is running.";
     addProject.addEventListener("click",function(){openDeploymentProjectEditor(null,server.id)});
     refresh.addEventListener("click",function(){refreshDeploymentProjectStatus(server.id,refresh)});
     groupActions.append(addProject,refresh);group.append(summary,groupActions);
@@ -2381,22 +2512,132 @@ function applyDeploymentProjectStatusGroups(groups,replaceAll){
   renderDeploymentServers();
 }
 function refreshAllDeploymentProjectStatuses(){
+  if(Object.keys(activeDeploymentActionsByProject).length)return Promise.resolve();
   if(!deploymentProjects.length)return Promise.resolve();
   return deploymentRequest("/api/deployment-projects/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})},"Could not refresh PM2 status.")
     .then(function(data){applyDeploymentProjectStatusGroups(data.groups,true)})
     .catch(function(error){deploymentMessage(error.message||"Could not refresh PM2 status.",true)});
 }
+function requestDeploymentProjectStatus(serverId){
+  return deploymentRequest("/api/deployment-projects/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serverId:serverId})},"Could not refresh PM2 status.")
+    .then(function(data){applyDeploymentProjectStatusGroups(data.groups,false);return data.groups||[]});
+}
 function refreshDeploymentProjectStatus(serverId,button){
   var original=button.textContent;button.disabled=true;button.textContent="Refreshing…";
-  return deploymentRequest("/api/deployment-projects/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serverId:serverId})},"Could not refresh PM2 status.")
+  return requestDeploymentProjectStatus(serverId)
     .then(function(data){
-      applyDeploymentProjectStatusGroups(data.groups,false);
-      var group=(data.groups||[])[0],server=deploymentServers.find(function(item){return item.id===serverId});
+      var group=(data||[])[0],server=deploymentServers.find(function(item){return item.id===serverId});
       if(group&&group.error)deploymentMessage("PM2 status could not be refreshed for "+(server?server.name:"server")+": "+group.error,true);
       else deploymentMessage("PM2 status refreshed for "+(server?server.name:"server")+".",false);
     })
     .catch(function(error){deploymentMessage(error.message||"Could not refresh PM2 status.",true)})
     .finally(function(){button.disabled=false;button.textContent=original});
+}
+function connectDeploymentActionStream(action){
+  if(!action||!action.actionId||action.status!=="running")return;
+  var existing=deploymentActionSources[action.actionId];
+  if(existing)return;
+  var source=new EventSource("/api/deployment-projects/actions/"+encodeURIComponent(action.actionId)+"/stream",{withCredentials:true});
+  deploymentActionSources[action.actionId]=source;
+  source.onmessage=function(message){
+    try{var event=JSON.parse(message.data);event.id=Number(message.lastEventId)||0;applyDeploymentActionEvent(action.projectId,action.actionId,event)}
+    catch(error){deploymentMessage("Could not read the live deployment output.",true)}
+  };
+  source.onerror=function(){
+    var current=deploymentActionStates[action.projectId];
+    if(current&&current.status!=="running"){source.close();delete deploymentActionSources[action.actionId]}
+  };
+}
+function loadDeploymentActionState(projectId,subscribe){
+  if(!projectId)return Promise.resolve();
+  return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(projectId)+"/action",{},"Could not load deployment action output.")
+    .then(function(data){
+      var action=data&&data.action;
+      if(!action){
+        delete deploymentActionStates[projectId];delete activeDeploymentActionsByProject[projectId];
+      }else{
+        action.events=Array.isArray(action.events)?action.events:[];
+        action.lastEventId=action.events.reduce(function(max,event){return Math.max(max,Number(event.id)||0)},0);
+        deploymentActionStates[projectId]=action;
+        if(action.status==="running")activeDeploymentActionsByProject[projectId]=action;
+        else{
+          delete activeDeploymentActionsByProject[projectId];
+          var source=deploymentActionSources[action.actionId];if(source)source.close();delete deploymentActionSources[action.actionId];
+        }
+        if(subscribe&&action.status==="running")connectDeploymentActionStream(action);
+      }
+      renderDeploymentServers();
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not load deployment action output.",true)});
+}
+function loadDeploymentActiveActions(){
+  return deploymentRequest("/api/deployment-projects/actions/active",{},"Could not check active deployment actions.")
+    .then(function(actions){
+      activeDeploymentActionsByProject={};
+      (Array.isArray(actions)?actions:[]).forEach(function(action){activeDeploymentActionsByProject[action.projectId]=action});
+      renderDeploymentServers();
+      if(selectedDeploymentProjectId)return loadDeploymentActionState(selectedDeploymentProjectId,true);
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not check active deployment actions.",true)});
+}
+function applyDeploymentActionEvent(projectId,actionId,event){
+  var action=deploymentActionStates[projectId];
+  if(!action||action.actionId!==actionId){
+    action={actionId:actionId,projectId:projectId,status:"running",events:[],outputLines:[],startedAt:new Date().toISOString()};
+    deploymentActionStates[projectId]=action;
+  }
+  var eventId=Number(event.id)||0;
+  if(eventId&&eventId<=Number(action.lastEventId||0))return;
+  if(eventId)action.lastEventId=eventId;
+  action.events.push(event);
+  if(action.events.length>1000)action.events.splice(0,action.events.length-1000);
+  if(event.type==="started"){
+    action.status="running";action.action=event.action;action.startedAt=event.startedAt||action.startedAt;
+    action.startedBy=event.startedBy||"Administrator";
+  }else if(event.type==="step"){
+    action.status="running";action.currentStep=event.step;
+  }else if(event.type==="output"){
+    action.outputLines=action.outputLines||[];action.outputLines.push(event.text||"");
+    if(action.outputLines.length>1000)action.outputLines.splice(0,action.outputLines.length-1000);
+  }else if(event.type==="finished"){
+    action.status=event.status;action.message=event.message||"";action.failedStep=event.failedStep||null;
+    action.rollbackSucceeded=event.rollbackSucceeded;action.commitBefore=event.commitBefore;action.commitAfter=event.commitAfter;
+    action.durationMs=event.durationMs;action.lastLines=event.lastLines||[];
+    action.completedAt=new Date().toISOString();
+    delete activeDeploymentActionsByProject[projectId];
+    var source=deploymentActionSources[actionId];if(source)source.close();delete deploymentActionSources[actionId];
+  }else if(event.type==="notice"){
+    if(/cancellation requested/i.test(event.text||""))action.cancelling=true;
+    if(/rollback is restoring/i.test(event.text||""))action.currentStep="Rollback in progress";
+  }
+  activeDeploymentActionsByProject[projectId]=action.status==="running"?action:undefined;
+  if(action.status!=="running")delete activeDeploymentActionsByProject[projectId];
+  renderDeploymentServers();
+  if(event.type==="finished"){
+    loadDeploymentProjects(false).then(function(){return requestDeploymentProjectStatus(action.serverId)})
+      .catch(function(error){deploymentMessage(error.message||"Action finished, but PM2 status could not be refreshed.",true)});
+  }
+}
+function confirmDeploymentAction(project,actionName){
+  var isUpdate=actionName==="update";
+  var message=isUpdate
+    ?"This resets the project folder to origin/"+project.gitBranch+", installs dependencies, builds, restarts PM2, and checks health. Any tracked local changes will be discarded. Automatic rollback restores the saved commit, not uncommitted files. Continue?"
+    :"This restarts the PM2 process “"+project.pm2Name+"” and saves the PM2 process list. Continue?";
+  openDialog(isUpdate?"Update project?":"Restart project?",message,isUpdate?"Update project":"Restart project",function(){
+    return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(project.id)+"/actions",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:actionName})
+    },"Could not start the project action.")
+      .then(function(){return loadDeploymentActionState(project.id,true)});
+  },isUpdate);
+}
+function cancelDeploymentAction(projectId,actionId,button){
+  button.disabled=true;button.textContent="Cancelling…";
+  deploymentRequest("/api/deployment-projects/actions/"+encodeURIComponent(actionId)+"/cancel",{method:"POST"},"Could not cancel the action.")
+    .then(function(){
+      var action=deploymentActionStates[projectId];if(action)action.cancelling=true;
+      renderDeploymentServers();
+    })
+    .catch(function(error){button.disabled=false;button.textContent="Cancel action";deploymentMessage(error.message||"Could not cancel the action.",true)});
 }
 function loadDeploymentPublicIp(){
   $("deployment-public-ip").textContent="Checking…";
@@ -2803,6 +3044,11 @@ window.addEventListener("hashchange",function(){if(!$("tracker-app").hidden){sho
 window.addEventListener("focus",function(){if(!$("tracker-app").hidden)triggerDateOnlyReminders().then(load).catch(function(){load()})});
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&!$("tracker-app").hidden)triggerDateOnlyReminders().then(load).catch(function(){load()})});
 setInterval(function(){if(!document.hidden&&!$("tracker-app").hidden)load()},15000);
+setInterval(function(){
+  document.querySelectorAll(".deployment-action-timer[data-started-at]").forEach(function(timer){
+    timer.textContent=formatDeploymentActionDuration(Date.now()-Date.parse(timer.dataset.startedAt));
+  });
+},1000);
 fetch("/api/auth/session",{credentials:"include",headers:{Accept:"application/json"}})
   .then(function(response){if(!response.ok)throw new Error("Could not check sign-in status.");return response.json()})
   .then(function(session){if(session.authenticated)showTracker();else showLogin()})

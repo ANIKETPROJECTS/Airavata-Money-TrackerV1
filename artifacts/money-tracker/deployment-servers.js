@@ -12,6 +12,9 @@ const maxProbeOutput = 12_000;
 const maxPm2Output = 1_000_000;
 const pendingTestLifetimeMs = 10 * 60 * 1000;
 const outgoingIpCacheMs = 5 * 60 * 1000;
+const deploymentActionTimeoutMs = 15 * 60 * 1000;
+const deploymentRollbackTimeoutMs = 2 * 60 * 1000;
+const maxActionEvents = 1_000;
 const probeScript = [
   'set +e',
   'printf "AMS_HOSTNAME\\t"',
@@ -45,6 +48,9 @@ const blockedIpv6Ranges = new BlockList();
 
 const pendingTests = new Map();
 const testRequestTimes = new Map();
+const deploymentActions = new Map();
+const activeDeploymentActions = new Map();
+const latestDeploymentActionByProject = new Map();
 let outgoingIpCache = { ip: '', expiresAt: 0 };
 
 function validDateTime(value) {
@@ -103,6 +109,10 @@ function validProjectPath(value) {
     && value !== '/' && value.replace(/\/+/g, '/') === value;
 }
 
+function validActionProjectPath(value) {
+  return validProjectPath(value) && /^[A-Za-z0-9._/-]+$/.test(value);
+}
+
 function validGitBranch(value) {
   if (typeof value !== 'string' || value.length < 1 || value.length > 200
       || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value)
@@ -138,9 +148,14 @@ export function validDeploymentProjectRecord(project) {
     && typeof project.buildCommand === 'string' && validPackageScriptCommand(project.buildCommand)
     && typeof project.startCommand === 'string' && validPackageScriptCommand(project.startCommand, true)
     && lastDeploy && typeof lastDeploy === 'object'
-    && ['never', 'success', 'failed'].includes(lastDeploy.status)
+    && ['never', 'success', 'failed', 'failed_rolled_back', 'failed_rollback_failed'].includes(lastDeploy.status)
     && (lastDeploy.completedAt === null || validDateTime(lastDeploy.completedAt))
     && typeof lastDeploy.message === 'string' && lastDeploy.message.length <= 500
+    && (lastDeploy.commitBefore === undefined || lastDeploy.commitBefore === null || /^[a-f0-9]{40,64}$/.test(lastDeploy.commitBefore))
+    && (lastDeploy.commitAfter === undefined || lastDeploy.commitAfter === null || /^[a-f0-9]{40,64}$/.test(lastDeploy.commitAfter))
+    && (lastDeploy.failedStep === undefined || lastDeploy.failedStep === null || (typeof lastDeploy.failedStep === 'string' && lastDeploy.failedStep.length <= 100))
+    && (lastDeploy.rollbackSucceeded === undefined || lastDeploy.rollbackSucceeded === null || typeof lastDeploy.rollbackSucceeded === 'boolean')
+    && (lastDeploy.durationMs === undefined || lastDeploy.durationMs === null || (Number.isInteger(lastDeploy.durationMs) && lastDeploy.durationMs >= 0 && lastDeploy.durationMs <= 1_020_000))
     && validDateTime(project.createdAt) && validDateTime(project.updatedAt)
     && !['password', 'privateKey', 'secret'].some(field => field in project));
 }
@@ -550,7 +565,8 @@ function parsePm2Processes(output) {
   return processes.map(process => ({
     name: typeof process?.pm2_env?.name === 'string' ? process.pm2_env.name : (typeof process?.name === 'string' ? process.name : ''),
     status: typeof process?.pm2_env?.status === 'string' ? process.pm2_env.status.toLowerCase() : 'unknown',
-    uptime: Number(process?.pm2_env?.pm_uptime)
+    uptime: Number(process?.pm2_env?.pm_uptime),
+    restartCount: Number(process?.pm2_env?.restart_time)
   }));
 }
 
@@ -594,6 +610,503 @@ async function queryProjectServerStatus(server, projects, store, credentialsVaul
   } finally {
     if (key) key.fill(0);
   }
+}
+
+function actionError(step, message, output = '') {
+  const error = new Error(cleanActionOutput(message || 'The remote action failed.').slice(0, 1000));
+  error.step = step;
+  error.output = cleanActionOutput(String(output || '').slice(-20_000));
+  return error;
+}
+
+function cleanActionOutput(value) {
+  return String(value || '')
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/https?:\/\/[^/\s:@]+:[^/\s@]+@/gi, match => `${match.match(/^https?:\/\//i)?.[0] || 'https://'}[redacted]@`)
+    .replace(/\b(password|passwd|secret|token|api[_-]?key|authorization)\s*([:=])\s*\S+/gi, '$1$2[redacted]')
+    .replace(/\r/g, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .slice(0, 1_000);
+}
+
+function sendDeploymentActionEvent(action, payload) {
+  const event = { id: action.nextEventId++, payload };
+  action.events.push(event);
+  if (action.events.length > maxActionEvents) action.events.splice(0, action.events.length - maxActionEvents);
+  const frame = `id: ${event.id}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const response of action.subscribers) {
+    if (!response.writableEnded) response.write(frame);
+  }
+}
+
+function sendDeploymentActionOutput(action, step, streamName, value) {
+  const text = cleanActionOutput(value);
+  if (!text) return;
+  action.outputLines.push(text);
+  if (action.outputLines.length > 1_000) action.outputLines.splice(0, action.outputLines.length - 1_000);
+  sendDeploymentActionEvent(action, { type: 'output', step, stream: streamName, text });
+}
+
+function sendActionStep(action, name) {
+  action.currentStep = name;
+  sendDeploymentActionEvent(action, { type: 'step', step: name, startedAt: new Date().toISOString() });
+}
+
+function publicDeploymentAction(action, includeEvents = false) {
+  const result = {
+    actionId: action.id,
+    projectId: action.projectId,
+    serverId: action.serverId,
+    action: action.action,
+    status: action.status,
+    startedAt: action.startedAt,
+    completedAt: action.completedAt || null,
+    startedBy: action.startedBy,
+    currentStep: action.currentStep,
+    failedStep: action.failedStep || null,
+    rollbackSucceeded: action.rollbackSucceeded ?? null,
+    cancelling: action.cancelRequested || false,
+    durationMs: action.durationMs || null,
+    message: action.message || '',
+    lastLines: action.outputLines.slice(-20)
+  };
+  if (includeEvents) result.events = action.events.map(event => ({ id: event.id, ...event.payload }));
+  return result;
+}
+
+function interruptDeploymentCommand(action) {
+  const stream = action.currentStream;
+  if (stream && !stream.destroyed) {
+    try { stream.write('\u0003'); } catch {}
+    try { stream.signal('INT'); } catch {}
+    const terminateTimer = setTimeout(() => {
+      if (action.currentStream !== stream || stream.destroyed) return;
+      try { stream.signal('TERM'); } catch {}
+      const killTimer = setTimeout(() => {
+        if (action.currentStream !== stream || stream.destroyed) return;
+        try { stream.signal('KILL'); } catch {}
+      }, 5_000);
+      killTimer.unref();
+    }, 5_000);
+    terminateTimer.unref();
+  } else if (action.client && !action.clientClosed
+      && (action.action !== 'update' || action.currentStep === 'Connecting to VPS' || action.recoveryMode)) {
+    action.client.end();
+  }
+}
+
+function connectDeploymentActionSsh(fields, expectedFingerprint, action) {
+  return resolvePublicTarget(fields.host).then(host => new Promise((resolve, reject) => {
+    const client = new Client();
+    action.client = client;
+    let fingerprint = '';
+    let hostKeyChanged = false;
+    let settled = false;
+    let ready = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) {
+        client.end();
+        if (hostKeyChanged) {
+          const changed = new Error('Host key changed. The VPS may have been replaced or the connection may be intercepted; verify the server identity before trusting a new key.');
+          changed.code = 'ERR_HOST_KEY_CHANGED';
+          reject(changed);
+        } else reject(error);
+      } else resolve({ client, fingerprint });
+    };
+    const timer = setTimeout(() => {
+      const timeout = new Error('SSH connection timed out.');
+      timeout.code = 'ETIMEDOUT';
+      finish(timeout);
+    }, connectionTimeoutMs);
+    client.on('error', error => {
+      if (!ready) finish(error);
+      else {
+        action.connectionError = error;
+        if (action.currentStream && !action.currentStream.destroyed) {
+          try { action.currentStream.signal('TERM'); } catch {}
+        }
+      }
+    });
+    client.once('close', () => { action.clientClosed = true; });
+    client.once('ready', () => {
+      ready = true;
+      if (action.cancelRequested) {
+        const cancelled = new Error('Action cancelled while connecting.');
+        cancelled.code = 'ERR_ACTION_CANCELLED';
+        finish(cancelled);
+      } else finish(null);
+    });
+    try {
+      client.connect({
+        host,
+        port: fields.port,
+        username: fields.username,
+        ...(fields.authType === 'password' ? { password: fields.secret } : { privateKey: fields.secret }),
+        readyTimeout: connectionTimeoutMs,
+        keepaliveInterval: 10_000,
+        keepaliveCountMax: 6,
+        hostVerifier: encodedKey => {
+          try {
+            const key = Buffer.isBuffer(encodedKey) ? encodedKey : Buffer.from(encodedKey, 'base64');
+            fingerprint = `SHA256:${createHash('sha256').update(key).digest('base64').replace(/=+$/, '')}`;
+            if (expectedFingerprint && fingerprint !== expectedFingerprint) {
+              hostKeyChanged = true;
+              return false;
+            }
+            return true;
+          } catch {
+            return false;
+          }
+        }
+      });
+    } catch (error) {
+      finish(error);
+    }
+  }));
+}
+
+function runDeploymentCommand(action, project, command, step, { suppressOutput = false } = {}) {
+  if (action.cancelRequested && !action.recoveryMode) return Promise.reject(actionError(step, 'Action cancelled.'));
+  if (action.timedOut && !action.recoveryMode) return Promise.reject(actionError(step, 'Action timed out after 15 minutes.'));
+  if (action.recoveryMode && (action.recoveryTimedOut || Date.now() >= action.recoveryDeadline)) {
+    return Promise.reject(actionError(step, 'Rollback timed out.'));
+  }
+  const directory = shellQuote(project.folderPath);
+  const remoteScript = `cd -- ${directory} && ${command}`;
+  return new Promise((resolve, reject) => {
+    const client = action.client;
+    if (!client || action.clientClosed) return reject(actionError(step, 'SSH connection closed before the command could run.'));
+    let settled = false;
+    let stdout = '';
+    let stderr = '';
+    const buffers = { stdout: '', stderr: '' };
+    const settle = (error, result) => {
+      if (settled) return;
+      settled = true;
+      if (action.currentStream === stream) action.currentStream = null;
+      if (error) reject(error);
+      else resolve(result);
+    };
+    const append = (streamName, chunk) => {
+      const text = chunk.toString('utf8');
+      if (streamName === 'stdout') stdout = (stdout + text).slice(-maxPm2Output);
+      else stderr = (stderr + text).slice(-maxPm2Output);
+      if (suppressOutput) return;
+      const combined = buffers[streamName] + text;
+      const lines = combined.split(/\r?\n/);
+      buffers[streamName] = lines.pop() || '';
+      lines.forEach(line => sendDeploymentActionOutput(action, step, streamName, line));
+      while (buffers[streamName].length > 1_000) {
+        sendDeploymentActionOutput(action, step, streamName, buffers[streamName].slice(0, 1_000));
+        buffers[streamName] = buffers[streamName].slice(1_000);
+      }
+    };
+    let stream;
+    try {
+      client.exec(`bash -lc ${shellQuote(remoteScript)}`, { pty: true }, (error, channel) => {
+        if (error) return settle(actionError(step, error.message));
+        stream = channel;
+        action.currentStream = stream;
+        stream.on('data', chunk => append('stdout', chunk));
+        stream.stderr.on('data', chunk => append('stderr', chunk));
+        stream.on('error', error => settle(actionError(step, error.message, stderr || stdout)));
+        stream.once('close', code => {
+          if (buffers.stdout) sendDeploymentActionOutput(action, step, 'stdout', buffers.stdout);
+          if (buffers.stderr) sendDeploymentActionOutput(action, step, 'stderr', buffers.stderr);
+          if (action.connectionError) return settle(actionError(step, mappedConnectionError(action.connectionError), stderr || stdout));
+          if (action.recoveryMode && action.recoveryTimedOut) return settle(actionError(step, 'Rollback timed out.', stderr || stdout));
+          if (!action.recoveryMode && action.timedOut) return settle(actionError(step, 'Action timed out after 15 minutes.', stderr || stdout));
+          if (!action.recoveryMode && action.cancelRequested) return settle(actionError(step, 'Action cancelled.', stderr || stdout));
+          if (code !== 0) return settle(actionError(step, (stderr || stdout).trim().slice(-1_000) || `Remote command exited with status ${code}.`, stderr || stdout));
+          settle(null, { stdout, stderr });
+        });
+        if (action.cancelRequested && !action.recoveryMode) interruptDeploymentCommand(action);
+      });
+    } catch (error) {
+      settle(actionError(step, error.message, stderr || stdout));
+    }
+  });
+}
+
+function pm2HealthStatus(output, project) {
+  const processes = parsePm2Processes(output);
+  const matches = processes.filter(process => process.name === project.pm2Name);
+  if (!matches.length) throw new Error(`PM2 does not have a process named "${project.pm2Name}".`);
+  if (matches.some(process => process.status !== 'online')) {
+    throw new Error(`PM2 process "${project.pm2Name}" is not online.`);
+  }
+  return Math.max(0, ...matches.map(process => Number.isInteger(process.restartCount) ? process.restartCount : 0));
+}
+
+async function waitForDeploymentAction(action, milliseconds) {
+  const deadline = Date.now() + milliseconds;
+  while (Date.now() < deadline) {
+    if (action.cancelRequested && !action.recoveryMode) throw actionError(action.currentStep, 'Action cancelled.');
+    if (!action.recoveryMode && action.timedOut) throw actionError(action.currentStep, 'Action timed out after 15 minutes.');
+    if (action.recoveryMode && action.recoveryTimedOut) throw actionError(action.currentStep, 'Rollback timed out.');
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
+
+function gitFailureHint(error) {
+  const message = String(error?.message || error?.output || '');
+  if (/authentication failed|permission denied.*publickey|could not read from remote|repository not found|access denied/i.test(message)) {
+    return `${message} Check that this VPS can access the private Git repository.`;
+  }
+  if (/could not resolve|failed to connect|network is unreachable|connection timed out|temporary failure/i.test(message)) {
+    return `${message} Check the VPS internet connection and Git host availability.`;
+  }
+  if (/pathspec|invalid ref|unknown revision|not a valid object name|couldn't find remote ref/i.test(message)) {
+    return `${message} Check that the configured branch exists on origin.`;
+  }
+  if (/local changes|would be overwritten|not up to date/i.test(message)) {
+    return `${message} The update resets tracked local changes; save any needed work before retrying.`;
+  }
+  return message;
+}
+
+async function checkDeploymentHealth(action, project, step) {
+  const result = await runDeploymentCommand(
+    action,
+    project,
+    "printf '\\n__AMS_PM2_JSON_BEGIN__\\n'; pm2 jlist",
+    step,
+    { suppressOutput: true }
+  );
+  const jsonOutput = result.stdout.split('__AMS_PM2_JSON_BEGIN__').pop() || '';
+  return pm2HealthStatus(jsonOutput, project);
+}
+
+async function performProjectUpdate(action, project, store, save) {
+  let commitBefore = null;
+  let commitAfter = null;
+  let primaryError = null;
+  let failedStep = '';
+  try {
+    sendActionStep(action, 'Pulling code');
+    const before = await runDeploymentCommand(action, project, 'git rev-parse --verify HEAD', 'Pulling code');
+    commitBefore = before.stdout.match(/\b[a-f0-9]{40,64}\b/)?.[0] || null;
+    if (!commitBefore || !/^[a-f0-9]{40,64}$/.test(commitBefore)) {
+      throw actionError('Pulling code', 'Could not read the current Git commit for rollback.', before.stdout);
+    }
+    await runDeploymentCommand(action, project, 'git fetch origin', 'Pulling code');
+    await runDeploymentCommand(action, project, `git reset --hard ${shellQuote(`origin/${project.gitBranch}`)}`, 'Pulling code');
+    const after = await runDeploymentCommand(action, project, 'git rev-parse --verify HEAD', 'Pulling code');
+    commitAfter = after.stdout.match(/\b[a-f0-9]{40,64}\b/)?.[0] || null;
+    if (!commitAfter || !/^[a-f0-9]{40,64}$/.test(commitAfter)) {
+      throw actionError('Pulling code', 'Git updated the folder, but the new commit could not be verified.', after.stdout);
+    }
+
+    sendActionStep(action, 'Installing dependencies');
+    await runDeploymentCommand(action, project, project.installCommand, 'Installing dependencies');
+
+    sendActionStep(action, 'Building');
+    await runDeploymentCommand(action, project, project.buildCommand, 'Building');
+
+    sendActionStep(action, 'Restarting');
+    await runDeploymentCommand(action, project, `pm2 restart ${shellQuote(project.pm2Name)} && pm2 save`, 'Restarting');
+
+    sendActionStep(action, 'Health check');
+    const initialRestartCount = await checkDeploymentHealth(action, project, 'Health check');
+    await waitForDeploymentAction(action, 5_000);
+    const stableRestartCount = await checkDeploymentHealth(action, project, 'Health check');
+    if (stableRestartCount !== initialRestartCount) {
+      throw actionError('Health check', `PM2 restart count increased from ${initialRestartCount} to ${stableRestartCount} during the health check.`);
+    }
+    return {
+      status: 'success',
+      message: `Update succeeded. Commit ${commitBefore.slice(0, 8)} → ${commitAfter.slice(0, 8)}.`,
+      commitBefore,
+      commitAfter,
+      failedStep: null,
+      rollbackSucceeded: null
+    };
+  } catch (error) {
+    primaryError = error;
+    failedStep = error.step || action.currentStep || 'Update';
+    if (failedStep === 'Pulling code') primaryError.message = gitFailureHint(error);
+  }
+
+  clearTimeout(action.timeoutTimer);
+  action.recoveryMode = true;
+  action.cancelRequested = false;
+  action.timedOut = false;
+  action.recoveryDeadline = Date.now() + deploymentRollbackTimeoutMs;
+  action.recoveryTimer = setTimeout(() => {
+    action.recoveryTimedOut = true;
+    interruptDeploymentCommand(action);
+  }, deploymentRollbackTimeoutMs);
+  sendDeploymentActionEvent(action, { type: 'notice', text: 'Update failed. Restoring the previous commit and rebuilding the project.' });
+  try {
+    if (!commitBefore) throw actionError('Rollback', 'The previous commit could not be saved, so an automatic rollback is not possible.');
+    sendActionStep(action, 'Rollback · restore previous commit');
+    await runDeploymentCommand(action, project, `git reset --hard ${shellQuote(commitBefore)}`, 'Rollback · restore previous commit');
+    sendActionStep(action, 'Rollback · install dependencies');
+    await runDeploymentCommand(action, project, project.installCommand, 'Rollback · install dependencies');
+    sendActionStep(action, 'Rollback · build');
+    await runDeploymentCommand(action, project, project.buildCommand, 'Rollback · build');
+    sendActionStep(action, 'Rollback · restart');
+    await runDeploymentCommand(action, project, `pm2 restart ${shellQuote(project.pm2Name)} && pm2 save`, 'Rollback · restart');
+    sendActionStep(action, 'Rollback · health check');
+    const initialRestartCount = await checkDeploymentHealth(action, project, 'Rollback · health check');
+    await waitForDeploymentAction(action, 5_000);
+    const stableRestartCount = await checkDeploymentHealth(action, project, 'Rollback · health check');
+    if (stableRestartCount !== initialRestartCount) throw actionError('Rollback · health check', 'The previous version restarted repeatedly during its health check.');
+    return {
+      status: 'failed_rolled_back',
+      message: `${primaryError.message} Previous commit ${commitBefore.slice(0, 8)} was restored successfully.`,
+      commitBefore,
+      commitAfter: commitBefore,
+      failedStep,
+      rollbackSucceeded: true
+    };
+  } catch (rollbackError) {
+    try {
+      const current = await runDeploymentCommand(action, project, 'git rev-parse --verify HEAD', 'Rollback · read current commit');
+      const hash = current.stdout.match(/\b[a-f0-9]{40,64}\b/)?.[0];
+      if (/^[a-f0-9]{40,64}$/.test(hash)) commitAfter = hash;
+    } catch {}
+    return {
+      status: 'failed_rollback_failed',
+      message: `${primaryError.message} Rollback failed: ${rollbackError.message}`,
+      commitBefore,
+      commitAfter,
+      failedStep,
+      rollbackSucceeded: false
+    };
+  } finally {
+    clearTimeout(action.recoveryTimer);
+    action.recoveryMode = false;
+  }
+}
+
+function retainRecentDeploymentActions() {
+  for (const action of deploymentActions.values()) {
+    if (action.status !== 'running' && latestDeploymentActionByProject.get(action.projectId) !== action.id) {
+      deploymentActions.delete(action.id);
+    }
+  }
+}
+
+function setLastDeployResult(project, result, durationMs) {
+  project.lastDeploy = {
+    status: result.status,
+    completedAt: new Date().toISOString(),
+    message: cleanActionOutput(result.message).slice(0, 500),
+    commitBefore: result.commitBefore || null,
+    commitAfter: result.commitAfter || null,
+    failedStep: result.failedStep || null,
+    rollbackSucceeded: result.rollbackSucceeded ?? null,
+    durationMs: Math.min(1_020_000, Math.max(0, Math.round(durationMs)))
+  };
+  project.updatedAt = new Date().toISOString();
+}
+
+function addDeploymentFailureNotification(store, project, message) {
+  const createdAt = new Date().toISOString();
+  store.notifications.unshift({
+    id: randomUUID(),
+    reminderId: `deployment:${project.id}:${createdAt}`,
+    deploymentProjectId: project.id,
+    title: `Update failed: ${project.name}`.slice(0, 160),
+    type: 'deployment',
+    message: cleanActionOutput(message).slice(0, 500),
+    date: createdAt.slice(0, 10),
+    time: null,
+    createdAt,
+    acknowledgedAt: null
+  });
+  store.notifications = store.notifications.slice(0, 500);
+}
+
+function finishDeploymentAction(action, result) {
+  action.status = result.status;
+  action.message = cleanActionOutput(result.message || '').slice(0, 1_000);
+  action.failedStep = result.failedStep || null;
+  action.rollbackSucceeded = result.rollbackSucceeded ?? null;
+  action.commitBefore = result.commitBefore || null;
+  action.commitAfter = result.commitAfter || null;
+  action.completedAt = new Date().toISOString();
+  clearTimeout(action.timeoutTimer);
+  clearTimeout(action.recoveryTimer);
+  activeDeploymentActions.delete(action.projectId);
+  sendDeploymentActionEvent(action, {
+    type: 'finished',
+    status: action.status,
+    message: action.message,
+    failedStep: action.failedStep,
+    rollbackSucceeded: action.rollbackSucceeded,
+    commitBefore: action.commitBefore,
+    commitAfter: action.commitAfter,
+    durationMs: action.durationMs = Date.parse(action.completedAt) - Date.parse(action.startedAt),
+    lastLines: action.outputLines.slice(-20)
+  });
+  for (const response of action.subscribers) {
+    if (!response.writableEnded) response.end();
+  }
+  action.subscribers.clear();
+  retainRecentDeploymentActions();
+}
+
+async function executeDeploymentAction(action, store, project, server, credentialsVaultPassword, deriveKey, save) {
+  let key;
+  let result;
+  try {
+    key = deriveServerKey(store, credentialsVaultPassword, deriveKey);
+    const secret = readServerSecret(server, key);
+    const session = await connectDeploymentActionSsh({ ...server, secret }, server.hostKeyFingerprint, action);
+    action.client = session.client;
+    if (!server.hostKeyFingerprint) {
+      server.hostKeyFingerprint = session.fingerprint;
+      server.updatedAt = new Date().toISOString();
+      await save(store, false);
+    }
+    if (action.action === 'update') {
+      result = await performProjectUpdate(action, project, store, save);
+      setLastDeployResult(project, result, Date.now() - Date.parse(action.startedAt));
+      if (result.status !== 'success') addDeploymentFailureNotification(store, project, result.message);
+      try {
+        await save(store, false);
+      } catch (error) {
+        result.message = `${result.message} The VPS action finished, but its result could not be saved: ${cleanActionOutput(error.message)}`;
+        setLastDeployResult(project, result, Date.now() - Date.parse(action.startedAt));
+      }
+    } else {
+      sendActionStep(action, 'Restarting');
+      await runDeploymentCommand(action, project, `pm2 restart ${shellQuote(project.pm2Name)} && pm2 save`, 'Restarting');
+      result = { status: 'success', message: `Restarted ${project.pm2Name} and saved the PM2 process list.` };
+    }
+  } catch (error) {
+    const cancelled = action.cancelRequested && !action.timedOut;
+    const message = mappedConnectionError(error);
+    result = {
+      status: cancelled ? 'cancelled' : 'failed',
+      message: action.timedOut ? 'Action timed out after 15 minutes.' : message,
+      failedStep: error.step || action.currentStep || 'Connecting'
+    };
+    if (action.action === 'update') {
+      if (action.currentStep === 'Connecting to VPS') {
+        result.status = 'failed';
+        result.rollbackSucceeded = null;
+        result.message = `${result.message} No project commands ran, so no rollback was needed.`;
+      } else {
+        result.status = 'failed_rollback_failed';
+        result.rollbackSucceeded = false;
+        result.message = `${result.message} The previous commit could not be restored because the SSH action did not complete safely.`;
+      }
+      setLastDeployResult(project, result, Date.now() - Date.parse(action.startedAt));
+      addDeploymentFailureNotification(store, project, result.message);
+      try { await save(store, false); } catch {}
+    }
+  } finally {
+    if (key) key.fill(0);
+    if (action.client && !action.clientClosed) action.client.end();
+    action.durationMs = Date.now() - Date.parse(action.startedAt);
+  }
+  finishDeploymentAction(action, result || { status: 'failed', message: 'The action ended without a result.' });
 }
 
 export function registerDeploymentServerRoutes(app, dependencies) {
@@ -729,6 +1242,9 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     const store = readStore();
     const server = store.deploymentServers.find(item => item.id === req.params.id);
     if (!server) return res.status(404).json({ error: 'Server not found.' });
+    if ([...activeDeploymentActions.values()].some(action => action.serverId === server.id)) {
+      return res.status(409).json({ error: 'This server has a deployment action running. Wait for it to finish before changing its connection settings.' });
+    }
     if (store.deploymentServers.some(item => item.id !== server.id && item.name.toLocaleLowerCase() === fields.name.toLocaleLowerCase())) {
       return res.status(409).json({ error: 'A server with this display name already exists.' });
     }
@@ -818,6 +1334,127 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     res.json(readStore().deploymentProjects.map(publicDeploymentProject));
   });
 
+  app.get('/api/deployment-projects/actions/active', (_req, res) => {
+    res.json([...activeDeploymentActions.values()].map(action => publicDeploymentAction(action)));
+  });
+
+  app.get('/api/deployment-projects/:id/action', (req, res) => {
+    if (!readStore().deploymentProjects.some(project => project.id === req.params.id)) {
+      return res.status(404).json({ error: 'Project not found.' });
+    }
+    const actionId = latestDeploymentActionByProject.get(req.params.id);
+    const action = actionId ? deploymentActions.get(actionId) : null;
+    res.json({ action: action ? publicDeploymentAction(action, true) : null });
+  });
+
+  app.post('/api/deployment-projects/:id/actions', async (req, res) => {
+    const actionName = req.body?.action;
+    if (!['update', 'restart'].includes(actionName)) {
+      return res.status(400).json({ error: 'Only the Update project and Restart project actions are available at this stage.' });
+    }
+    const store = readStore();
+    const project = store.deploymentProjects.find(item => item.id === req.params.id);
+    if (!project) return res.status(404).json({ error: 'Project not found.' });
+    if (!validActionProjectPath(project.folderPath)) {
+      return res.status(400).json({ error: 'The project folder must use only letters, numbers, dots, hyphens, underscores, and slashes before remote actions can run.' });
+    }
+    const server = store.deploymentServers.find(item => item.id === project.serverId);
+    if (!server) return res.status(409).json({ error: 'This project has no saved VPS connection.' });
+    if (activeDeploymentActions.has(project.id)) {
+      const current = activeDeploymentActions.get(project.id);
+      return res.status(409).json({ error: `An action is already running for this project.`, action: publicDeploymentAction(current) });
+    }
+    const previousActionId = latestDeploymentActionByProject.get(project.id);
+    const previousAction = previousActionId ? deploymentActions.get(previousActionId) : null;
+    if (previousAction && previousAction.status !== 'running') deploymentActions.delete(previousActionId);
+    if (!checkTestRateLimit(sessionIdFor(req, readSession))) {
+      return res.status(429).json({ error: 'Too many deployment requests. Wait five minutes and try again.' });
+    }
+    const now = new Date().toISOString();
+    const action = {
+      id: randomUUID(),
+      projectId: project.id,
+      serverId: server.id,
+      action: actionName,
+      status: 'running',
+      startedAt: now,
+      startedBy: 'Administrator',
+      currentStep: 'Connecting to VPS',
+      failedStep: null,
+      rollbackSucceeded: null,
+      message: '',
+      events: [],
+      outputLines: [],
+      subscribers: new Set(),
+      nextEventId: 1,
+      timeoutTimer: null,
+      recoveryTimer: null,
+      currentStream: null,
+      client: null,
+      clientClosed: false,
+      cancelRequested: false,
+      cancelledByUser: false,
+      timedOut: false,
+      recoveryMode: false,
+      recoveryTimedOut: false,
+      connectionError: null
+    };
+    deploymentActions.set(action.id, action);
+    activeDeploymentActions.set(project.id, action);
+    latestDeploymentActionByProject.set(project.id, action.id);
+    sendDeploymentActionEvent(action, { type: 'started', action: action.action, projectId: project.id, startedBy: action.startedBy, startedAt: now });
+    action.timeoutTimer = setTimeout(() => {
+      action.timedOut = true;
+      action.cancelRequested = true;
+      sendDeploymentActionEvent(action, { type: 'notice', text: 'The 15-minute action limit was reached. Stopping the current step and restoring the previous commit if needed.' });
+      interruptDeploymentCommand(action);
+    }, deploymentActionTimeoutMs);
+    action.timeoutTimer.unref();
+    void executeDeploymentAction(action, store, project, server, credentialsVaultPassword, deriveKey, save)
+      .catch(error => finishDeploymentAction(action, { status: 'failed', message: error.message || 'The deployment action failed.' }));
+    res.status(202).json({ actionId: action.id, projectId: project.id, status: action.status });
+  });
+
+  app.get('/api/deployment-projects/actions/:actionId/stream', (req, res) => {
+    const action = deploymentActions.get(req.params.actionId);
+    if (!action) return res.status(404).json({ error: 'Action output is no longer available. Refresh the project and try again.' });
+    const cursorValue = Number(req.get('Last-Event-ID') || req.query.since || 0);
+    const cursor = Number.isSafeInteger(cursorValue) && cursorValue > 0 ? cursorValue : 0;
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    res.write('retry: 30000\n\n');
+    const writeEvent = event => {
+      if (!res.writableEnded) res.write(`id: ${event.id}\ndata: ${JSON.stringify(event.payload)}\n\n`);
+    };
+    action.events.filter(event => event.id > cursor).forEach(writeEvent);
+    if (action.status !== 'running') return res.end();
+    action.subscribers.add(res);
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) res.write(': keep-alive\n\n');
+    }, 15_000);
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      action.subscribers.delete(res);
+    });
+  });
+
+  app.post('/api/deployment-projects/actions/:actionId/cancel', (req, res) => {
+    const action = deploymentActions.get(req.params.actionId);
+    if (!action || action.status !== 'running') return res.status(404).json({ error: 'No running action was found.' });
+    if (action.recoveryMode) return res.status(409).json({ error: 'Rollback is restoring the previous version and cannot be cancelled safely.' });
+    action.cancelRequested = true;
+    action.cancelledByUser = true;
+    sendDeploymentActionEvent(action, { type: 'notice', text: action.action === 'update'
+      ? 'Cancellation requested. The previous commit will be restored before the action finishes.'
+      : 'Cancellation requested. Stopping the current remote command.' });
+    interruptDeploymentCommand(action);
+    res.json({ actionId: action.id, status: 'cancelling' });
+  });
+
   app.post('/api/deployment-projects/status', async (req, res) => {
     const store = readStore();
     const requestedServerId = req.body?.serverId;
@@ -831,6 +1468,10 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     const targets = server
       ? [server]
       : store.deploymentServers.filter(item => store.deploymentProjects.some(project => project.serverId === item.id));
+    const busyAction = [...activeDeploymentActions.values()].find(action => targets.some(target => target.id === action.serverId));
+    if (busyAction) {
+      return res.status(409).json({ error: `PM2 status is paused while ${busyAction.action} is running for ${store.deploymentProjects.find(project => project.id === busyAction.projectId)?.name || 'a project'}.` });
+    }
     const groups = [];
     let fingerprintChanged = false;
     for (let index = 0; index < targets.length; index += 3) {
@@ -877,6 +1518,7 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     const store = readStore();
     const project = store.deploymentProjects.find(item => item.id === req.params.id);
     if (!project) return res.status(404).json({ error: 'Project not found.' });
+    if (activeDeploymentActions.has(project.id)) return res.status(409).json({ error: 'This project has an action running. Wait for it to finish before editing the project.' });
     if (!store.deploymentServers.some(server => server.id === fields.serverId)) return res.status(404).json({ error: 'Selected server not found.' });
     const duplicate = store.deploymentProjects.some(item => item.id !== project.id && item.serverId === fields.serverId
       && (item.name.toLocaleLowerCase() === fields.name.toLocaleLowerCase()
@@ -893,6 +1535,7 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     const store = readStore();
     const index = store.deploymentProjects.findIndex(item => item.id === req.params.id);
     if (index < 0) return res.status(404).json({ error: 'Project not found.' });
+    if (activeDeploymentActions.has(req.params.id)) return res.status(409).json({ error: 'This project has an action running. Wait for it to finish before deleting the project.' });
     const [project] = store.deploymentProjects.splice(index, 1);
     const server = store.deploymentServers.find(item => item.id === project.serverId);
     store.recordDeletionLog.unshift({

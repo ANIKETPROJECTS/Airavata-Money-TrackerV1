@@ -239,10 +239,14 @@ function validReminder(reminder) {
 }
 
 function validReminderNotification(notification) {
+  const deploymentFailure = notification?.type === 'deployment';
   return Boolean(notification && typeof notification.id === 'string' && notification.id
     && typeof notification.reminderId === 'string' && notification.reminderId
     && typeof notification.title === 'string' && notification.title.length <= 160
-    && reminderTypes.includes(notification.type)
+    && (deploymentFailure
+      ? typeof notification.deploymentProjectId === 'string' && notification.deploymentProjectId.length <= 100
+        && typeof notification.message === 'string' && notification.message.length <= 500
+      : reminderTypes.includes(notification.type))
     && validDate(notification.date)
     && (notification.time === null || validTime(notification.time))
     && typeof notification.createdAt === 'string' && Number.isFinite(Date.parse(notification.createdAt))
