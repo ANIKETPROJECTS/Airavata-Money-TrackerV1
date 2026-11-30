@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('ssh2');
+const { WebSocketServer, WebSocket } = require('ws');
 const connectionTimeoutMs = 10_000;
 const maxServers = 25;
 const maxProjects = 250;
@@ -667,11 +668,17 @@ function sendDeploymentTerminalEvent(session, payload) {
   for (const response of session.subscribers) {
     if (!response.writableEnded) response.write(frame);
   }
+  if (session.ws?.readyState === WebSocket.OPEN) {
+    try { session.ws.send(JSON.stringify(payload)); } catch {}
+  }
 }
 
 function writeDeploymentTerminalOutput(session, value) {
-  const text = cleanActionOutput(value, 4_000);
-  if (text) sendDeploymentTerminalEvent(session, { type: 'output', text });
+  const output = String(value || '');
+  for (let offset = 0; offset < output.length; offset += 4_000) {
+    const text = output.slice(offset, offset + 4_000);
+    if (text) sendDeploymentTerminalEvent(session, { type: 'output', text });
+  }
 }
 
 function touchDeploymentTerminal(session) {
@@ -686,13 +693,14 @@ function closeDeploymentTerminal(session, message = 'Terminal disconnected.') {
   if (!session || session.closed) return;
   session.closed = true;
   clearTimeout(session.idleTimer);
-  if (session.pendingOutput) writeDeploymentTerminalOutput(session, session.pendingOutput);
-  session.pendingOutput = '';
   sendDeploymentTerminalEvent(session, { type: 'closed', text: message });
   for (const response of session.subscribers) {
     if (!response.writableEnded) response.end();
   }
   session.subscribers.clear();
+  if (session.ws?.readyState === WebSocket.OPEN) {
+    try { session.ws.close(1000, String(message).slice(0, 120)); } catch {}
+  }
   if (deploymentTerminalSessions.get(session.id) === session) deploymentTerminalSessions.delete(session.id);
   if (deploymentTerminalsByServer.get(session.serverId) === session.id) {
     deploymentTerminalsByServer.delete(session.serverId);
@@ -748,19 +756,7 @@ function connectDeploymentTerminal(fields, expectedFingerprint, session) {
         session.stream = stream;
         stream.on('data', chunk => {
           touchDeploymentTerminal(session);
-          const combined = session.pendingOutput + chunk.toString('utf8');
-          const lines = combined.split(/\r?\n/);
-          session.pendingOutput = lines.pop() || '';
-          lines.forEach(line => writeDeploymentTerminalOutput(session, `${line}\n`));
-          while (session.pendingOutput.length > 4_000) {
-            writeDeploymentTerminalOutput(session, session.pendingOutput.slice(0, 4_000));
-            session.pendingOutput = session.pendingOutput.slice(4_000);
-          }
-          const visiblePending = session.pendingOutput.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '');
-          if (/(?:[$#>] |:\s*)$/.test(visiblePending)) {
-            writeDeploymentTerminalOutput(session, session.pendingOutput);
-            session.pendingOutput = '';
-          }
+          writeDeploymentTerminalOutput(session, chunk.toString('utf8'));
         });
         stream.stderr?.on('data', chunk => writeDeploymentTerminalOutput(session, chunk.toString('utf8')));
         stream.on('error', streamError => closeDeploymentTerminal(session, mappedConnectionError(streamError)));
@@ -923,6 +919,98 @@ function connectDeploymentActionSsh(fields, expectedFingerprint, action) {
       finish(error);
     }
   }));
+}
+
+export function attachDeploymentTerminalWebSockets(httpServer, { readSession, hasValidSession }) {
+  const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
+  httpServer.on('upgrade', (req, socket, head) => {
+    let url;
+    try { url = new URL(req.url || '/', 'http://localhost'); }
+    catch { socket.destroy(); return; }
+    if (url.pathname !== '/ws/deployment-terminal') {
+      socket.destroy();
+      return;
+    }
+    const serverId = url.searchParams.get('serverId') || '';
+    const sessionId = url.searchParams.get('sessionId') || '';
+    Promise.resolve(hasValidSession(req)).then(valid => {
+      const session = deploymentTerminalSessions.get(sessionId);
+      const authSession = readSession(req);
+      if (!valid || !authSession || !session || session.serverId !== serverId
+          || session.ownerSessionId !== authSession.id || session.closed) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      if (session.ws?.readyState === WebSocket.OPEN) {
+        socket.write('HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      webSocketServer.handleUpgrade(req, socket, head, webSocket => {
+        webSocketServer.emit('connection', webSocket, req, session);
+      });
+    }).catch(() => {
+      if (!socket.destroyed) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+      }
+    });
+  });
+
+  webSocketServer.on('connection', (webSocket, _req, session) => {
+    session.ws = webSocket;
+    session.events.forEach(event => {
+      if (webSocket.readyState === WebSocket.OPEN) webSocket.send(JSON.stringify(event.payload));
+    });
+    webSocket.on('message', (raw, isBinary) => {
+      if (isBinary || session.closed || !session.stream || session.stream.destroyed) {
+        if (isBinary) webSocket.close(1003, 'Text terminal messages only.');
+        return;
+      }
+      const now = Date.now();
+      session.inputTimes = session.inputTimes.filter(time => now - time < 10_000);
+      if (session.inputTimes.length >= 1_000) {
+        webSocket.close(1008, 'Terminal input rate exceeded.');
+        closeDeploymentTerminal(session, 'Terminal closed because the input rate limit was reached.');
+        return;
+      }
+      let message;
+      try { message = JSON.parse(raw.toString('utf8')); }
+      catch { return webSocket.close(1003, 'Invalid terminal message.'); }
+      if (message.type === 'input' && typeof message.data === 'string'
+          && Buffer.byteLength(message.data, 'utf8') <= 8_000) {
+        try {
+          session.stream.write(message.data);
+          session.inputTimes.push(now);
+          touchDeploymentTerminal(session);
+        } catch {
+          closeDeploymentTerminal(session, 'Could not send input to the VPS shell.');
+        }
+      } else if (message.type === 'resize'
+          && Number.isInteger(message.cols) && message.cols >= 20 && message.cols <= 400
+          && Number.isInteger(message.rows) && message.rows >= 5 && message.rows <= 120) {
+        try {
+          session.stream.setWindow(message.rows, message.cols, 0, 0);
+          touchDeploymentTerminal(session);
+        } catch {}
+      } else {
+        webSocket.close(1008, 'Invalid terminal input.');
+      }
+    });
+    webSocket.on('close', () => {
+      if (session.ws === webSocket) {
+        session.ws = null;
+        if (!session.closed) closeDeploymentTerminal(session, 'Terminal connection closed.');
+      }
+    });
+    webSocket.on('error', () => {
+      if (!session.closed) closeDeploymentTerminal(session, 'Terminal connection failed.');
+    });
+  });
+
+  httpServer.on('close', () => webSocketServer.close());
+  return webSocketServer;
 }
 
 function runDeploymentCommand(action, project, command, step, { suppressOutput = false } = {}) {
@@ -1418,11 +1506,11 @@ export function registerDeploymentServerRoutes(app, dependencies) {
       events: [],
       nextEventId: 1,
       subscribers: new Set(),
-      pendingOutput: '',
       inputTimes: [],
       closed: false,
       client: null,
       stream: null,
+      ws: null,
       idleTimer: null
     };
     deploymentTerminalSessions.set(session.id, session);
@@ -1529,6 +1617,61 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     }
     closeDeploymentTerminal(session, 'Manual terminal disconnected.');
     res.json({ closed: true });
+  });
+
+  app.post('/api/deployment-projects/:id/terminal-command', async (req, res) => {
+    const store = readStore();
+    const project = store.deploymentProjects.find(item => item.id === req.params.id);
+    if (!project) return res.status(404).json({ error: 'Project not found.' });
+    const ownerSessionId = sessionIdFor(req, readSession);
+    const terminal = deploymentTerminalSessions.get(req.body?.terminalSessionId);
+    if (!terminal || terminal.closed || terminal.serverId !== project.serverId
+        || terminal.ownerSessionId !== ownerSessionId || !terminal.ws
+        || terminal.ws.readyState !== WebSocket.OPEN || !terminal.stream || terminal.stream.destroyed) {
+      return res.status(409).json({ error: 'Open the VPS terminal for this project before running its shortcut.' });
+    }
+    const actionName = req.body?.action;
+    if (!['logs', 'restart', 'resume', 'stop'].includes(actionName)) {
+      return res.status(400).json({ error: 'Unsupported terminal shortcut.' });
+    }
+    if (activeDeploymentActions.has(project.id)) {
+      return res.status(409).json({ error: 'Wait for the current deployment action to finish before running a terminal shortcut.' });
+    }
+    const server = store.deploymentServers.find(item => item.id === project.serverId);
+    if (!server) return res.status(404).json({ error: 'Project VPS not found.' });
+    if (actionName !== 'logs') {
+      const projectPath = project.folderPath.replace(/\/+$/, '');
+      const processPath = String(process.env.pm_exec_path || process.argv[1] || '');
+      const processCwd = String(process.env.pm_cwd || process.cwd()).replace(/\/+$/, '');
+      const pm2Managed = /^\d+$/.test(String(process.env.pm_id || '')) || Boolean(process.env.pm_exec_path);
+      const localAppCouldBeOnTarget = pm2Managed || processCwd === projectPath || processPath.startsWith(`${projectPath}/`);
+      if (localAppCouldBeOnTarget) {
+        try {
+          const status = await queryProjectServerStatus(server, [project], store, credentialsVaultPassword, deriveKey);
+          if (status.error) return res.status(503).json({ error: `Could not verify the PM2 process before running this shortcut: ${status.error}` });
+          const target = status.projects.find(item => item.projectId === project.id);
+          if (target?.pid === process.pid) {
+            if (actionName === 'stop') {
+              return res.status(409).json({ error: 'Safety stop: this project is serving the Deployment Manager. Stopping it would take this control panel offline.' });
+            }
+            return res.json({ accepted: false, fallbackAction: true });
+          }
+        } catch (error) {
+          return res.status(503).json({ error: mappedConnectionError(error) });
+        }
+      }
+    }
+    const quotedName = shellQuote(project.pm2Name);
+    const command = actionName === 'logs' ? `pm2 logs ${quotedName} --lines 100`
+      : actionName === 'stop' ? `pm2 stop ${quotedName} && pm2 save`
+        : `pm2 restart ${quotedName} && pm2 save`;
+    try {
+      terminal.stream.write(`${command}\r`);
+      touchDeploymentTerminal(terminal);
+      res.json({ accepted: true, command, action: actionName });
+    } catch {
+      res.status(502).json({ error: 'Could not send the log command to the VPS terminal.' });
+    }
   });
 
   app.post('/api/deployment-servers/test-connection', async (req, res) => {

@@ -4,21 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "esbuild public/terminal-client-src.js --bundle --format=iife --outfile=public/terminal-client.js",
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check deployment-servers.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs && node --check scripts/generate-vapid.js",
-    "typecheck": "node --check server.js && node --check deployment-servers.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs && node --check scripts/generate-vapid.js",
+    "build": "node --check server.js && node --check deployment-servers.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs && node --check scripts/generate-vapid.js && node --check public/terminal-client-src.js && esbuild public/terminal-client-src.js --bundle --format=iife --outfile=public/terminal-client.js",
+    "typecheck": "node --check server.js && node --check deployment-servers.js && node --check seed.js && node --check migrate-to-mongodb.js && node --check ecosystem.config.cjs && node --check scripts/generate-vapid.js && node --check public/terminal-client-src.js",
     "migrate:mongo": "node migrate-to-mongodb.js",
     "generate-vapid": "node scripts/generate-vapid.js",
     "seed": "node seed.js"
   },
   "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "mongodb": "^7.9.1",
     "multer": "^2.5.0",
     "pdfkit": "^0.21.0",
     "ssh2": "^1.17.0",
-    "web-push": "^4.0.0"
+    "web-push": "^4.0.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

@@ -58,3 +58,5 @@ Thumbs.db
 /artifacts/money-tracker/documents/
 /artifacts/money-tracker/.env
 /artifacts/money-tracker/.env.example
+/artifacts/money-tracker/public/terminal-client.js
+/artifacts/money-tracker/public/terminal-client.css
