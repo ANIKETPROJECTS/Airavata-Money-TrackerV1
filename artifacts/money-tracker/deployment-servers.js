@@ -630,7 +630,8 @@ function cleanActionOutput(value) {
   return String(value || '')
     .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/https?:\/\/[^/\s:@]+:[^/\s@]+@/gi, match => `${match.match(/^https?:\/\//i)?.[0] || 'https://'}[redacted]@`)
-    .replace(/\b(password|passwd|secret|token|api[_-]?key|authorization)\s*([:=])\s*\S+/gi, '$1$2[redacted]')
+    .replace(/mongodb(?:\+srv)?:\/\/[^@\s]+@/gi, 'mongodb://[redacted]@')
+    .replace(/\b([A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API[_-]?KEY|PRIVATE[_-]?KEY|MONGODB_URI|AUTHORIZATION))\s*([:=])\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1$2[redacted]')
     .replace(/\r/g, '')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .slice(0, 1_000);
@@ -890,8 +891,30 @@ async function checkDeploymentHealth(action, project, step) {
   return pm2HealthStatus(jsonOutput, project);
 }
 
+async function checkDeploymentStopped(action, project, step) {
+  const result = await runDeploymentCommand(
+    action,
+    project,
+    "printf '\\n__AMS_PM2_JSON_BEGIN__\\n'; pm2 jlist",
+    step,
+    { suppressOutput: true }
+  );
+  const jsonOutput = result.stdout.split('__AMS_PM2_JSON_BEGIN__').pop() || '';
+  const matches = parsePm2Processes(jsonOutput).filter(entry => entry.name === project.pm2Name);
+  if (!matches.length) throw actionError(step, `PM2 does not list a process named "${project.pm2Name}".`);
+  if (matches.some(entry => entry.status !== 'stopped')) {
+    throw actionError(step, `PM2 process "${project.pm2Name}" is not stopped.`);
+  }
+  return true;
+}
+
 async function getCurrentPm2Target(action, project) {
-  if (!/^\d+$/.test(String(process.env.pm_id || ''))) return null;
+  const projectPath = project.folderPath.replace(/\/+$/, '');
+  const processPath = String(process.env.pm_exec_path || process.argv[1] || '');
+  const processCwd = String(process.env.pm_cwd || process.cwd()).replace(/\/+$/, '');
+  const pm2Managed = /^\d+$/.test(String(process.env.pm_id || '')) || Boolean(process.env.pm_exec_path);
+  const sameProjectPath = processCwd === projectPath || processPath.startsWith(`${projectPath}/`);
+  if (!pm2Managed && !sameProjectPath) return null;
   const result = await runDeploymentCommand(
     action,
     project,
@@ -1126,14 +1149,51 @@ async function executeDeploymentAction(action, store, project, server, credentia
         result.message = `${result.message} The VPS action finished, but its result could not be saved: ${cleanActionOutput(error.message)}`;
         setLastDeployResult(project, result, Date.now() - Date.parse(action.startedAt));
       }
+    } else if (action.action === 'logs') {
+      sendActionStep(action, 'Reading project logs');
+      const logResult = await runDeploymentCommand(
+        action,
+        project,
+        `pm2 logs ${shellQuote(project.pm2Name)} --lines 100 --nostream`,
+        'Reading project logs'
+      );
+      const lineCount = logResult.stdout.split(/\r?\n/).filter(Boolean).length
+        + logResult.stderr.split(/\r?\n/).filter(Boolean).length;
+      result = { status: 'success', message: `Retrieved ${lineCount} recent log lines for ${project.pm2Name}.` };
+    } else if (action.action === 'stop') {
+      if (currentPm2Target) {
+        result = {
+          status: 'failed',
+          message: 'Safety stop: this project is the process serving the Deployment Manager. Stopping it here would take the control panel offline; use the VPS shell instead.',
+          failedStep: 'Safety check'
+        };
+      } else {
+        sendActionStep(action, 'Stopping');
+        await runDeploymentCommand(action, project, `pm2 stop ${shellQuote(project.pm2Name)} && pm2 save`, 'Stopping');
+        sendActionStep(action, 'Verifying stopped status');
+        await checkDeploymentStopped(action, project, 'Verifying stopped status');
+        result = { status: 'success', message: `Stopped ${project.pm2Name} and saved the PM2 process list.` };
+      }
     } else {
-      sendActionStep(action, 'Restarting');
+      const isResume = action.action === 'resume';
+      const restartStep = isResume ? 'Resuming' : 'Restarting';
+      sendActionStep(action, restartStep);
       if (currentPm2Target) {
         notifySelfRestart(action, currentPm2Target);
         await new Promise(resolve => setTimeout(resolve, 1_000));
       }
-      await runDeploymentCommand(action, project, `pm2 restart ${shellQuote(project.pm2Name)} && pm2 save`, 'Restarting');
-      result = { status: 'success', message: `Restarted ${project.pm2Name} and saved the PM2 process list.` };
+      await runDeploymentCommand(action, project, `pm2 restart ${shellQuote(project.pm2Name)} && pm2 save`, restartStep);
+      sendActionStep(action, 'Health check');
+      const initialRestartCount = await checkDeploymentHealth(action, project, 'Health check');
+      await waitForDeploymentAction(action, 5_000);
+      const stableRestartCount = await checkDeploymentHealth(action, project, 'Health check');
+      if (stableRestartCount !== initialRestartCount) {
+        throw actionError('Health check', `PM2 restart count increased from ${initialRestartCount} to ${stableRestartCount} during the health check.`);
+      }
+      result = {
+        status: 'success',
+        message: `${isResume ? 'Resumed' : 'Restarted'} ${project.pm2Name}; PM2 reports it online and stable.`
+      };
     }
   } catch (error) {
     const cancelled = action.cancelRequested && !action.timedOut;
@@ -1405,8 +1465,8 @@ export function registerDeploymentServerRoutes(app, dependencies) {
 
   app.post('/api/deployment-projects/:id/actions', async (req, res) => {
     const actionName = req.body?.action;
-    if (!['update', 'restart'].includes(actionName)) {
-      return res.status(400).json({ error: 'Only the Update project and Restart project actions are available at this stage.' });
+    if (!['update', 'restart', 'stop', 'resume', 'logs'].includes(actionName)) {
+      return res.status(400).json({ error: 'Choose one of the available project actions.' });
     }
     const store = readStore();
     const project = store.deploymentProjects.find(item => item.id === req.params.id);

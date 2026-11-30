@@ -2316,10 +2316,10 @@ function renderDeploymentProject(project,container){
   var server=deploymentServers.find(function(item){return item.id===project.serverId});
   var active=activeDeploymentActionsByProject[project.id];
   var meta=el("span","deployment-project-row-meta",active
-    ?(active.action==="update"?"Update":"Restart")+" in progress by "+(active.startedBy||"Administrator")
+    ?deploymentActionVerb(active.action)+" in progress by "+(active.startedBy||"Administrator")
     :(server?server.name:"Server unavailable"));
   var current=deploymentProjectStatuses[project.id],badgeInfo=active
-    ?{label:active.action==="update"?"Updating":"Restarting",className:"never"}
+    ?{label:deploymentActionVerb(active.action)+"…",className:"never"}
     :projectStatusLabel(current&&current.status),badge=el("span","deployment-status "+badgeInfo.className,badgeInfo.label);
   label.append(title,meta);row.append(label,badge);
   row.addEventListener("click",function(){selectedDeploymentProjectId=project.id;renderDeploymentServers();loadDeploymentActionState(project.id,true)});
@@ -2337,26 +2337,44 @@ function deploymentActionTranscript(action){
     return"";
   }).join("");
 }
+function deploymentActionVerb(actionName){
+  return({update:"Update",restart:"Restart",stop:"Stop",resume:"Resume",logs:"Logs"})[actionName]||"Project action";
+}
 function renderDeploymentProjectActions(project){
   var section=el("section","deployment-actions-section"),active=activeDeploymentActionsByProject[project.id];
+  var current=deploymentProjectStatuses[project.id];
   section.appendChild(el("h3","","Actions"));
   var buttons=el("div","deployment-action-buttons");
-  var update=el("button","btn","Update project"),restart=el("button","page-button","Restart project");
-  update.type=restart.type="button";
+  var update=el("button","btn","Update project");
+  var restart=el("button","page-button","Restart project");
+  var resume=el("button","page-button","Resume project");
+  var stop=el("button","inline-action del","Stop project");
+  var logs=el("button","page-button","Project logs");
+  [update,restart,resume,stop,logs].forEach(function(button){button.type="button"});
   update.title="Reset to the selected origin branch, install and build, restart PM2, then check that it stays online.";
   restart.title="Restart this PM2 process and save the PM2 process list.";
-  update.disabled=restart.disabled=Boolean(active);
+  resume.title="Start the stopped PM2 process, save the PM2 process list, and verify it stays online.";
+  stop.title="Stop this PM2 process. It will be unavailable until resumed.";
+  logs.title="Show the latest 100 lines from this PM2 process.";
+  update.disabled=restart.disabled=resume.disabled=stop.disabled=logs.disabled=Boolean(active);
+  if(current&&current.status==="online")resume.disabled=true;
+  if(current&&current.status==="stopped")stop.disabled=true;
   update.addEventListener("click",function(){confirmDeploymentAction(project,"update")});
   restart.addEventListener("click",function(){confirmDeploymentAction(project,"restart")});
-  buttons.append(update,restart);section.appendChild(buttons);
+  resume.addEventListener("click",function(){confirmDeploymentAction(project,"resume")});
+  stop.addEventListener("click",function(){confirmDeploymentAction(project,"stop")});
+  logs.addEventListener("click",function(){confirmDeploymentAction(project,"logs")});
+  buttons.append(update,restart,resume,stop,logs);section.appendChild(buttons);
   section.appendChild(el("p","deployment-action-note","Update discards tracked local changes. Automatic rollback can restore a commit, but cannot recover uncommitted files."));
+  section.appendChild(el("p","deployment-action-note","Stopping the Deployment Manager itself is blocked so this control panel stays available."));
+  section.appendChild(el("p","deployment-action-note","Project logs shows up to 100 recent lines; recognized credential fields are redacted."));
   return section;
 }
 function renderDeploymentActionLog(project){
   var panel=el("section","deployment-action-log"),action=deploymentActionStates[project.id];
-  panel.appendChild(el("h3","","Live output"));
+  panel.appendChild(el("h3","",action&&action.action==="logs"?"Project logs":"Live output"));
   if(!action){
-    panel.appendChild(el("p","deployment-server-meta","Action output will appear here when Update or Restart starts."));
+    panel.appendChild(el("p","deployment-server-meta","Output will appear here when an action or Project logs starts."));
     return panel;
   }
   var running=action.status==="running",currentStep=action.currentStep||"Connecting to VPS";
@@ -2400,7 +2418,7 @@ function renderDeploymentProjectDetails(){
   }
   var server=deploymentServers.find(function(item){return item.id===project.serverId});
   var current=deploymentProjectStatuses[project.id],active=activeDeploymentActionsByProject[project.id];
-  var badgeInfo=active?{label:active.action==="update"?"Updating":"Restarting",className:"never"}:projectStatusLabel(current&&current.status);
+  var badgeInfo=active?{label:deploymentActionVerb(active.action)+"…",className:"never"}:projectStatusLabel(current&&current.status);
   panel.appendChild(el("div","deployment-server-head"));
   panel.lastChild.append(el("h2","",project.name),el("span","deployment-status "+badgeInfo.className,badgeInfo.label));
   function detail(label,value){
@@ -2415,7 +2433,7 @@ function renderDeploymentProjectDetails(){
   detail("Build command",project.buildCommand);
   detail("Start command",project.startCommand);
   var liveStatus=active
-    ?(active.action==="update"?"Update":"Restart")+" in progress by "+(active.startedBy||"Administrator")+(active.currentStep?" · "+active.currentStep:"")
+    ?deploymentActionVerb(active.action)+" in progress by "+(active.startedBy||"Administrator")+(active.currentStep?" · "+active.currentStep:"")
     :current&&current.status==="online"&&Number.isFinite(current.uptimeMs)
     ?"Online · uptime "+formatProjectUptime(current.uptimeMs)
     :current&&current.status==="missing"?"PM2 does not currently list this process."
@@ -2694,15 +2712,21 @@ function applyDeploymentActionEvent(projectId,actionId,event){
 }
 function confirmDeploymentAction(project,actionName){
   var isUpdate=actionName==="update";
-  var message=isUpdate
-    ?"This resets the project folder to origin/"+project.gitBranch+", installs dependencies, builds, restarts PM2, and checks health. Any tracked local changes will be discarded. Automatic rollback restores the saved commit, not uncommitted files. Continue?"
-    :"This restarts the PM2 process “"+project.pm2Name+"” and saves the PM2 process list. Continue?";
-  openDialog(isUpdate?"Update project?":"Restart project?",message,isUpdate?"Update project":"Restart project",function(){
+  var details={
+    update:{title:"Update project?",message:"This resets the project folder to origin/"+project.gitBranch+", installs dependencies, builds, restarts PM2, and checks health. Any tracked local changes will be discarded. Automatic rollback restores the saved commit, not uncommitted files. Continue?",label:"Update project",danger:true},
+    restart:{title:"Restart project?",message:"This restarts the PM2 process “"+project.pm2Name+"” and checks that it stays online. Continue?",label:"Restart project"},
+    resume:{title:"Resume project?",message:"This starts the PM2 process “"+project.pm2Name+"”, saves the process list, and checks that it stays online. Continue?",label:"Resume project"},
+    stop:{title:"Stop project?",message:"This stops “"+project.pm2Name+"” and saves the PM2 process list. The project will be unavailable until resumed. Stopping the Deployment Manager itself is blocked. Continue?",label:"Stop project",danger:true}
+  }[actionName];
+  var start=function(){
     return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(project.id)+"/actions",{
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:actionName})
     },"Could not start the project action.")
       .then(function(){return loadDeploymentActionState(project.id,true)});
-  },isUpdate);
+  };
+  if(actionName==="logs"){start().catch(function(error){deploymentMessage(error.message||"Could not load project logs.",true)});return}
+  if(!details)return;
+  openDialog(details.title,details.message,details.label,start,Boolean(details.danger));
 }
 function cancelDeploymentAction(projectId,actionId,button){
   button.disabled=true;button.textContent="Cancelling…";
