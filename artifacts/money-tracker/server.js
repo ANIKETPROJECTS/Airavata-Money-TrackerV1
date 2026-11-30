@@ -9,7 +9,11 @@ import PDFDocument from 'pdfkit';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
-import { registerDeploymentServerRoutes, validDeploymentServerRecord } from './deployment-servers.js';
+import {
+  registerDeploymentServerRoutes,
+  validDeploymentProjectRecord,
+  validDeploymentServerRecord
+} from './deployment-servers.js';
 const require = createRequire(import.meta.url);
 const webPush = require('web-push');
 
@@ -431,7 +435,7 @@ function decryptCredential(record, key) {
   return { id: record.id, ...payload, createdAt: record.createdAt, updatedAt: record.updatedAt };
 }
 
-const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'credential', 'deploymentServer'];
+const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'credential', 'deploymentServer', 'deploymentProject'];
 function validPermanentDeletion(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && permanentDeletionTypes.includes(record.recordType)
@@ -453,7 +457,8 @@ function normalizeStore(data) {
   const store = Array.isArray(data) ? {
     entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [],
     reminders: [], notifications: [], pushSubscriptions: [], notes: [], credentialsVaultSalt: '', credentials: [],
-    deploymentServers: []
+    deploymentServers: [],
+    deploymentProjects: []
   } : {
     ...data,
     recordDeletionLog: data.recordDeletionLog || [],
@@ -465,13 +470,15 @@ function normalizeStore(data) {
     notes: (data.notes || []).map(note => ({ ...note, status: note.status || 'pending' })),
     credentialsVaultSalt: data.credentialsVaultSalt || '',
     credentials: data.credentials || [],
-    deploymentServers: data.deploymentServers || []
+    deploymentServers: data.deploymentServers || [],
+    deploymentProjects: data.deploymentProjects || []
   };
   if (!store || !Array.isArray(store.entries) || !Array.isArray(store.deletionLog)
       || !Array.isArray(store.recordDeletionLog)
       || !Array.isArray(store.clients) || !Array.isArray(store.documents)
       || !Array.isArray(store.reminders) || !Array.isArray(store.notifications) || !Array.isArray(store.pushSubscriptions)
       || !Array.isArray(store.notes) || !Array.isArray(store.credentials) || !Array.isArray(store.deploymentServers)
+      || !Array.isArray(store.deploymentProjects)
       || (store.credentialsVaultSalt !== '' && !validVaultSalt(store.credentialsVaultSalt))
       || (store.credentials.length > 0 && !validVaultSalt(store.credentialsVaultSalt))
       || (store.deploymentServers.length > 0 && !validVaultSalt(store.credentialsVaultSalt))
@@ -479,6 +486,9 @@ function normalizeStore(data) {
       || new Set(store.credentials.map(item => item.id)).size !== store.credentials.length
       || store.deploymentServers.some(item => !validDeploymentServerRecord(item))
       || new Set(store.deploymentServers.map(item => item.id)).size !== store.deploymentServers.length
+      || store.deploymentProjects.some(item => !validDeploymentProjectRecord(item)
+        || !store.deploymentServers.some(server => server.id === item.serverId))
+      || new Set(store.deploymentProjects.map(item => item.id)).size !== store.deploymentProjects.length
       || store.entries.some(e => !valid(e) || typeof e.id !== 'string')
       || new Set(store.entries.map(e => e.id)).size !== store.entries.length
       || store.deletionLog.some(item => !item || typeof item.id !== 'string'

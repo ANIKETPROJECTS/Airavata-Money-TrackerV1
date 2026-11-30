@@ -404,7 +404,8 @@ td.note{color:#344256}
 .deployment-result{margin:0;padding:11px 13px;border-radius:9px;background:#f4f7fb;overflow-wrap:anywhere}
 .deployment-result.ok{background:var(--green-bg);color:#17663c}
 .deployment-result.err{background:var(--red-bg);color:#9e211a}
-.deployment-server-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-top:14px}
+.deployment-workspace{display:grid;grid-template-columns:minmax(250px,350px) minmax(0,1fr);align-items:start;gap:14px;margin-top:14px}
+.deployment-server-list{display:flex;flex-direction:column;gap:12px}
 .deployment-server-card{display:flex;flex-direction:column;gap:12px}
 .deployment-server-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .deployment-server-head h2{margin:0 0 3px;overflow-wrap:anywhere}
@@ -415,6 +416,21 @@ td.note{color:#344256}
 .deployment-status.never{background:#eef2f7;color:#64748b}
 .deployment-card-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:auto}
 .deployment-fingerprint{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.deployment-project-group{border-top:1px solid var(--line);padding-top:11px}
+.deployment-project-group summary{font-size:13px;font-weight:700;cursor:pointer}
+.deployment-project-group-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:9px 0}
+.deployment-project-list{display:flex;flex-direction:column;gap:5px}
+.deployment-project-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px;border:1px solid transparent;border-radius:8px;background:#fbfcfe;color:var(--text);text-align:left;cursor:pointer}
+.deployment-project-row:hover,.deployment-project-row.selected{border-color:#b9d4f3;background:#f0f6ff}
+.deployment-project-row-name{font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.deployment-project-row-meta{display:block;margin-top:2px;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.deployment-project-details{position:sticky;top:16px;display:flex;flex-direction:column;gap:10px;min-height:260px}
+.deployment-project-details h2{margin:0;overflow-wrap:anywhere}
+.deployment-project-detail{margin:0;padding:10px;border-radius:8px;background:#f8fafc;color:#344256;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.deployment-project-detail strong{display:block;color:#66758a;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.deployment-project-details .deployment-card-actions{margin-top:auto;padding-top:6px}
+.deployment-project-form{margin:16px 0}
+.deployment-command-hint{grid-column:1/-1;margin:-5px 0 0;color:var(--muted);font-size:11px}
 ::selection{background:#d9eaff;color:#14365f}
 @media(max-width:1100px){
   nav{width:238px}
@@ -467,7 +483,8 @@ td.note{color:#344256}
   .deployment-ip-card{align-items:flex-start;flex-direction:column}
   .deployment-toolbar{width:100%}
   .deployment-toolbar button{flex:1}
-  .deployment-server-list{grid-template-columns:1fr}
+  .deployment-workspace{grid-template-columns:1fr}
+  .deployment-project-details{position:static}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -589,9 +606,9 @@ td.note{color:#344256}
   <section id="v-deployments" class="view" hidden>
     <div class="section-heading">
       <h1>Deployments</h1>
-      <div class="deployment-toolbar"><button class="page-button" id="deployment-test-all" type="button">Test all servers</button><button class="btn g" id="deployment-add-button" type="button">Add server</button></div>
+      <div class="deployment-toolbar"><button class="page-button" id="deployment-test-all" type="button">Test all servers</button><button class="page-button" id="deployment-project-add-button" type="button">Add project</button><button class="btn g" id="deployment-add-button" type="button">Add server</button></div>
     </div>
-    <p class="deployment-intro">Manage VPS connection settings and check each server’s SSH access. This page is available to the app’s single administrator account.</p>
+    <p class="deployment-intro">Manage VPS connections and Node project settings, then refresh each project’s live PM2 status. Deployment actions are not enabled yet. This page is available to the app’s single administrator account.</p>
     <div class="card deployment-ip-card">
       <div><h2>Backend outgoing IP</h2><p class="deployment-ip-value" id="deployment-public-ip" aria-live="polite">Checking…</p><p class="deployment-server-meta">If connections time out, allow this IP in your VPS firewall.</p></div>
       <button class="page-button" id="deployment-copy-ip" type="button" disabled>Copy IP</button>
@@ -614,7 +631,26 @@ td.note{color:#344256}
       </div>
       <p class="deployment-result deployment-wide" id="deployment-form-result" role="status" aria-live="polite" hidden></p>
     </form>
-    <div id="deployment-server-list" class="deployment-server-list"></div>
+    <form id="deployment-project-form" class="card deployment-form deployment-form-grid deployment-project-form" hidden>
+      <h2 class="deployment-wide" id="deployment-project-form-title">Add a project</h2>
+      <label>Project name<input name="name" maxlength="120" required placeholder="Customer portal"></label>
+      <label>Server<select name="serverId" required></select></label>
+      <label>Project folder path<input name="folderPath" maxlength="500" required placeholder="/var/www/customer-portal"></label>
+      <label>Git branch<input name="gitBranch" maxlength="200" required value="main" placeholder="main"></label>
+      <label>PM2 process name<input name="pm2Name" maxlength="101" required placeholder="customer-portal"></label>
+      <label>Install command<input name="installCommand" maxlength="200" required value="npm install" placeholder="npm install"></label>
+      <label>Build command<input name="buildCommand" maxlength="200" required value="npm run build" placeholder="npm run build"></label>
+      <label>Start command<input name="startCommand" maxlength="200" required value="npm start" placeholder="npm start"></label>
+      <p class="deployment-command-hint">Commands are limited to package-manager scripts; shell chaining and arbitrary terminal commands are not accepted.</p>
+      <div class="deployment-form-actions deployment-wide">
+        <button class="page-button" id="deployment-project-cancel" type="button">Cancel</button>
+        <button class="btn g" id="deployment-project-save" type="submit">Save project</button>
+      </div>
+    </form>
+    <div class="deployment-workspace">
+      <div id="deployment-server-list" class="deployment-server-list"></div>
+      <aside id="deployment-project-details" class="card deployment-project-details" aria-live="polite"></aside>
+    </div>
   </section>
   <section id="v-clients" class="view" hidden>
     <div class="section-heading"><h1>Client Tracking</h1><button class="btn g" id="client-add-button" type="button">Add client</button></div>
@@ -871,7 +907,8 @@ var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,lo
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false,clientRecordTab="payments";
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
-var deploymentServers=[],editingDeploymentServerId=null,deploymentTestToken="",loadingDeploymentServers=false;
+var deploymentServers=[],deploymentProjects=[],deploymentProjectStatuses={},deploymentServerStatus={},selectedDeploymentProjectId=null;
+var editingDeploymentServerId=null,editingDeploymentProjectId=null,deploymentTestToken="",loadingDeploymentServers=false,loadingDeploymentProjects=false;
 var credentialListState={search:"",sort:"label"};
 var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
 var reminders=[],reminderNotifications=[],editingReminderId=null,reschedulingReminder=false,cancelingReminderId=null,activeReminderAlertId=null;
@@ -2121,7 +2158,7 @@ function render(){
     var deletedPage=deletedRecords.slice((historyPages.permanentDeletions-1)*pageSize,historyPages.permanentDeletions*pageSize);
     table(recordDeletionBox,deletedPage,[
       {h:"Deleted at",cell:function(td,item){var date=new Date(item.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(item.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
-        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",credential:"Credential",deploymentServer:"Deployment server"})[item.recordType]||"Record"}},
+        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",credential:"Credential",deploymentServer:"Deployment server",deploymentProject:"Deployment project"})[item.recordType]||"Record"}},
       {h:"Record",cls:"note",cell:function(td,item){td.textContent=item.summary}},
       {h:"Details",cls:"note",cell:function(td,item){td.textContent=item.details||"—"}},
       {h:"Amount",num:true,cell:function(td,item){td.textContent=item.amount==null?"—":money(item.amount)}}
@@ -2185,9 +2222,109 @@ function loadDeploymentServers(){
     .catch(function(error){deploymentMessage(error.message||"Could not load servers.",true)})
     .finally(function(){loadingDeploymentServers=false});
 }
+function loadDeploymentProjects(refreshStatuses){
+  if(loadingDeploymentProjects)return Promise.resolve();
+  loadingDeploymentProjects=true;
+  return deploymentRequest("/api/deployment-projects",{},"Could not load projects.")
+    .then(function(data){
+      if(!Array.isArray(data))throw new Error("Unexpected project list response.");
+      deploymentProjects=data;
+      renderDeploymentServers();
+      if(refreshStatuses)return refreshAllDeploymentProjectStatuses();
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not load projects.",true)})
+    .finally(function(){loadingDeploymentProjects=false});
+}
+function formatProjectUptime(milliseconds){
+  if(!Number.isFinite(milliseconds)||milliseconds<0)return"";
+  var totalSeconds=Math.floor(milliseconds/1000),days=Math.floor(totalSeconds/86400);
+  var hours=Math.floor((totalSeconds%86400)/3600),minutes=Math.floor((totalSeconds%3600)/60);
+  if(days)return days+"d "+hours+"h";
+  if(hours)return hours+"h "+minutes+"m";
+  return minutes+"m";
+}
+function projectStatusLabel(status){
+  if(status==="online")return{label:"Online",className:"connected"};
+  if(status==="errored")return{label:"Errored",className:"failed"};
+  if(status==="stopped")return{label:"Stopped",className:"never"};
+  if(status==="missing")return{label:"Not in PM2",className:"never"};
+  if(status==="unavailable")return{label:"Unavailable",className:"failed"};
+  return{label:"Not checked",className:"never"};
+}
+function deploymentLastProjectResult(project){
+  var result=project.lastDeploy;
+  if(!result||result.status==="never")return"Last deploy: Not deployed yet";
+  return "Last deploy: "+(result.status==="success"?"Succeeded":"Failed")+" · "+(result.completedAt?deploymentTime(result.completedAt):"time unknown")+(result.message?" · "+result.message:"");
+}
+function updateDeploymentProjectServerOptions(){
+  var select=$("deployment-project-form").elements.namedItem("serverId");
+  var selected=select.value;
+  select.textContent="";
+  deploymentServers.forEach(function(server){
+    var option=document.createElement("option");option.value=server.id;option.textContent=server.name+" · "+server.host;select.appendChild(option);
+  });
+  if(deploymentServers.some(function(server){return server.id===selected}))select.value=selected;
+  else if(deploymentServers.length)select.value=deploymentServers[0].id;
+  $("deployment-project-add-button").disabled=!deploymentServers.length;
+}
+function renderDeploymentProject(project,container){
+  var selected=selectedDeploymentProjectId===project.id;
+  var row=el("button","deployment-project-row"+(selected?" selected":""));
+  row.type="button";row.setAttribute("aria-pressed",selected?"true":"false");
+  var label=el("span",""),title=el("span","deployment-project-row-name",project.name);
+  var server=deploymentServers.find(function(item){return item.id===project.serverId});
+  var meta=el("span","deployment-project-row-meta",server?server.name:"Server unavailable");
+  var current=deploymentProjectStatuses[project.id],badgeInfo=projectStatusLabel(current&&current.status),badge=el("span","deployment-status "+badgeInfo.className,badgeInfo.label);
+  label.append(title,meta);row.append(label,badge);
+  row.addEventListener("click",function(){selectedDeploymentProjectId=project.id;renderDeploymentServers()});
+  container.appendChild(row);
+}
+function renderDeploymentProjectDetails(){
+  var panel=$("deployment-project-details");panel.textContent="";
+  var project=deploymentProjects.find(function(item){return item.id===selectedDeploymentProjectId});
+  if(!project){
+    panel.appendChild(el("h2","","Project details"));
+    panel.appendChild(el("p","deployment-server-meta",deploymentProjects.length?"Select a project from a server group to view its settings and live status.":"Add a project under a server to get started."));
+    return;
+  }
+  var server=deploymentServers.find(function(item){return item.id===project.serverId});
+  var current=deploymentProjectStatuses[project.id],badgeInfo=projectStatusLabel(current&&current.status);
+  panel.appendChild(el("div","deployment-server-head"));
+  panel.lastChild.append(el("h2","",project.name),el("span","deployment-status "+badgeInfo.className,badgeInfo.label));
+  function detail(label,value){
+    var row=el("p","deployment-project-detail"),heading=el("strong","",label),text=el("span","",value||"—");
+    row.append(heading,text);panel.appendChild(row);
+  }
+  detail("Server",server?server.name+" · "+server.host:"Server unavailable");
+  detail("Project folder",project.folderPath);
+  detail("Git branch",project.gitBranch);
+  detail("PM2 process",project.pm2Name);
+  detail("Install command",project.installCommand);
+  detail("Build command",project.buildCommand);
+  detail("Start command",project.startCommand);
+  var liveStatus=current&&current.status==="online"&&Number.isFinite(current.uptimeMs)
+    ?"Online · uptime "+formatProjectUptime(current.uptimeMs)
+    :current&&current.status==="missing"?"PM2 does not currently list this process."
+      :current&&current.status==="unavailable"?(current.error||"Could not read PM2 status.")
+        :current&&current.status==="stopped"?"The PM2 process is stopped."
+          :current&&current.status==="errored"?"The PM2 process is in an errored state."
+            :"Live PM2 status has not been checked yet.";
+  detail("Live PM2 status",liveStatus);
+  detail("Last deploy result",deploymentLastProjectResult(project).replace(/^Last deploy: /,""));
+  var refreshed=deploymentServerStatus[project.serverId];
+  if(refreshed&&refreshed.refreshedAt)detail("Status refreshed",deploymentTime(refreshed.refreshedAt));
+  var actions=el("div","deployment-card-actions");
+  var editButton=el("button","page-button","Edit project"),deleteButton=el("button","inline-action","Delete project");
+  editButton.type=deleteButton.type="button";deleteButton.classList.add("del");
+  editButton.addEventListener("click",function(){openDeploymentProjectEditor(project)});
+  deleteButton.addEventListener("click",function(){confirmDeleteDeploymentProject(project)});
+  actions.append(editButton,deleteButton);panel.appendChild(actions);
+}
 function renderDeploymentServers(){
   var box=$("deployment-server-list");
-  if(!deploymentServers.length)return empty(box,"No VPS servers saved yet. Add a server to get started.");
+  updateDeploymentProjectServerOptions();
+  if(!deploymentProjects.some(function(project){return project.id===selectedDeploymentProjectId}))selectedDeploymentProjectId=deploymentProjects.length?deploymentProjects[0].id:null;
+  if(!deploymentServers.length){empty(box,"No VPS servers saved yet. Add a server to get started.");renderDeploymentProjectDetails();return}
   box.textContent="";
   deploymentServers.forEach(function(server){
     var card=el("article","card deployment-server-card");
@@ -2202,11 +2339,64 @@ function renderDeploymentServers(){
     var testButton=el("button","page-button","Test connection");testButton.type="button";
     var editButton=el("button","page-button","Edit");editButton.type="button";
     var deleteButton=el("button","inline-action","Delete");deleteButton.type="button";deleteButton.classList.add("del");
+    var projects=deploymentProjects.filter(function(project){return project.serverId===server.id});
+    if(projects.length){deleteButton.disabled=true;deleteButton.title="Move or delete this server’s projects first."}
     testButton.addEventListener("click",function(){testSavedDeploymentServer(server.id,testButton)});
     editButton.addEventListener("click",function(){openDeploymentEditor(server)});
-    deleteButton.addEventListener("click",function(){confirmDeleteDeploymentServer(server)});
+    if(!projects.length)deleteButton.addEventListener("click",function(){confirmDeleteDeploymentServer(server)});
     actions.append(testButton,editButton,deleteButton);card.appendChild(actions);box.appendChild(card);
+
+    var group=document.createElement("details");group.className="deployment-project-group";group.open=true;
+    var summary=document.createElement("summary");summary.textContent="Projects ("+projects.length+")";
+    var groupActions=el("div","deployment-project-group-actions");
+    var addProject=el("button","page-button","Add project"),refresh=el("button","page-button","Refresh PM2 status");
+    addProject.type=refresh.type="button";
+    addProject.addEventListener("click",function(){openDeploymentProjectEditor(null,server.id)});
+    refresh.addEventListener("click",function(){refreshDeploymentProjectStatus(server.id,refresh)});
+    groupActions.append(addProject,refresh);group.append(summary,groupActions);
+    var serverStatus=deploymentServerStatus[server.id];
+    if(serverStatus)group.appendChild(el("p","deployment-project-meta",serverStatus.error
+      ?"Last PM2 refresh failed: "+serverStatus.error
+      :"Last PM2 refresh: "+deploymentTime(serverStatus.refreshedAt)));
+    var projectList=el("div","deployment-project-list");
+    if(projects.length)projects.forEach(function(project){renderDeploymentProject(project,projectList)});
+    else projectList.appendChild(el("p","deployment-server-meta","No projects saved for this server yet."));
+    group.appendChild(projectList);card.appendChild(group);
   });
+  renderDeploymentProjectDetails();
+}
+function applyDeploymentProjectStatusGroups(groups,replaceAll){
+  if(replaceAll){deploymentProjectStatuses={};deploymentServerStatus={}}
+  (groups||[]).forEach(function(group){
+    deploymentServerStatus[group.serverId]={error:group.error||"",refreshedAt:group.refreshedAt||""};
+    (group.projects||[]).forEach(function(project){
+      deploymentProjectStatuses[project.projectId]={
+        status:project.status,
+        uptimeMs:project.uptimeMs,
+        error:group.error||"",
+        refreshedAt:group.refreshedAt||""
+      };
+    });
+  });
+  renderDeploymentServers();
+}
+function refreshAllDeploymentProjectStatuses(){
+  if(!deploymentProjects.length)return Promise.resolve();
+  return deploymentRequest("/api/deployment-projects/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})},"Could not refresh PM2 status.")
+    .then(function(data){applyDeploymentProjectStatusGroups(data.groups,true)})
+    .catch(function(error){deploymentMessage(error.message||"Could not refresh PM2 status.",true)});
+}
+function refreshDeploymentProjectStatus(serverId,button){
+  var original=button.textContent;button.disabled=true;button.textContent="Refreshing…";
+  return deploymentRequest("/api/deployment-projects/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serverId:serverId})},"Could not refresh PM2 status.")
+    .then(function(data){
+      applyDeploymentProjectStatusGroups(data.groups,false);
+      var group=(data.groups||[])[0],server=deploymentServers.find(function(item){return item.id===serverId});
+      if(group&&group.error)deploymentMessage("PM2 status could not be refreshed for "+(server?server.name:"server")+": "+group.error,true);
+      else deploymentMessage("PM2 status refreshed for "+(server?server.name:"server")+".",false);
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not refresh PM2 status.",true)})
+    .finally(function(){button.disabled=false;button.textContent=original});
 }
 function loadDeploymentPublicIp(){
   $("deployment-public-ip").textContent="Checking…";
@@ -2249,6 +2439,7 @@ function resetDeploymentForm(){
   updateDeploymentAuthFields();
 }
 function openDeploymentEditor(server){
+  if(!$("deployment-project-form").hidden)resetDeploymentProjectForm();
   var form=$("deployment-form");
   form.reset();editingDeploymentServerId=server?server.id:null;deploymentTestToken="";
   form.hidden=false;
@@ -2335,6 +2526,65 @@ function confirmDeleteDeploymentServer(server){
       .then(function(){deploymentMessage("Server deleted.",false);return loadDeploymentServers()});
   },true);
 }
+function deploymentProjectFormPayload(){
+  var form=$("deployment-project-form");
+  return {
+    name:form.elements.namedItem("name").value,
+    serverId:form.elements.namedItem("serverId").value,
+    folderPath:form.elements.namedItem("folderPath").value,
+    gitBranch:form.elements.namedItem("gitBranch").value,
+    pm2Name:form.elements.namedItem("pm2Name").value,
+    installCommand:form.elements.namedItem("installCommand").value,
+    buildCommand:form.elements.namedItem("buildCommand").value,
+    startCommand:form.elements.namedItem("startCommand").value
+  };
+}
+function openDeploymentProjectEditor(project,serverId){
+  if(!deploymentServers.length){deploymentMessage("Add a server before adding a project.",true);return}
+  if(!$("deployment-form").hidden)resetDeploymentForm();
+  var form=$("deployment-project-form");form.reset();editingDeploymentProjectId=project?project.id:null;
+  $("deployment-project-form-title").textContent=project?"Edit project":"Add a project";
+  $("deployment-project-save").textContent=project?"Save changes":"Save project";
+  updateDeploymentProjectServerOptions();
+  if(project){
+    Object.keys(deploymentProjectFormPayload()).forEach(function(key){
+      if(form.elements.namedItem(key))form.elements.namedItem(key).value=project[key];
+    });
+  }else{
+    form.elements.namedItem("serverId").value=serverId||deploymentServers[0].id;
+    form.elements.namedItem("gitBranch").value="main";
+    form.elements.namedItem("installCommand").value="npm install";
+    form.elements.namedItem("buildCommand").value="npm run build";
+    form.elements.namedItem("startCommand").value="npm start";
+  }
+  form.hidden=false;form.scrollIntoView({behavior:"smooth",block:"start"});
+  form.elements.namedItem("name").focus();
+}
+function resetDeploymentProjectForm(){
+  var form=$("deployment-project-form");form.reset();form.hidden=true;editingDeploymentProjectId=null;
+}
+function saveDeploymentProject(event){
+  event.preventDefault();
+  var form=event.currentTarget;if(!form.reportValidity())return;
+  var payload=deploymentProjectFormPayload(),editing=Boolean(editingDeploymentProjectId);
+  var url=editing?"/api/deployment-projects/"+encodeURIComponent(editingDeploymentProjectId):"/api/deployment-projects";
+  var button=$("deployment-project-save");button.disabled=true;button.textContent=editing?"Saving…":"Adding…";
+  deploymentRequest(url,{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},"Could not save this project.")
+    .then(function(data){
+      if(editing)delete deploymentProjectStatuses[data.id];
+      var targetServer=deploymentServers.find(function(server){return server.id===data.serverId});
+      resetDeploymentProjectForm();deploymentMessage(editing?"Project details updated.":"Project added under "+(targetServer?targetServer.name:"the selected server")+".",false);
+      return loadDeploymentProjects(false);
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not save this project.",true)})
+    .finally(function(){button.disabled=false;button.textContent=editing?"Save changes":"Save project"});
+}
+function confirmDeleteDeploymentProject(project){
+  openDialog("Delete project?","Delete "+project.name+" from this CRM? This removes its saved settings, but does not delete files or stop anything on the VPS.","Delete project",function(){
+    return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(project.id),{method:"DELETE"},"Could not delete this project.")
+      .then(function(){delete deploymentProjectStatuses[project.id];deploymentMessage("Project deleted. VPS files and PM2 processes were not changed.",false);return loadDeploymentProjects(false)});
+  },true);
+}
 function show(v){
   if(!["dashboard","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].includes(v))v="dashboard";
   if(v==="credentials"||activeView==="credentials")lockCredentialsVault("",true);
@@ -2343,7 +2593,7 @@ function show(v){
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
   activeView=v;
   if(v==="notifications")updatePushStatus();
-  if(v==="deployments")loadDeploymentPublicIp();
+  if(v==="deployments"){loadDeploymentPublicIp();loadDeploymentProjects(true)}
 }
 function showLogin(message,isError){
   stopReminderAlert();
@@ -2521,8 +2771,11 @@ $("reminder-filter-reset").addEventListener("click",function(){
 });
 $("notification-status-filter").addEventListener("change",renderNotifications);
 $("deployment-add-button").addEventListener("click",function(){deploymentMessage("",false);openDeploymentEditor(null)});
+$("deployment-project-add-button").addEventListener("click",function(){deploymentMessage("",false);openDeploymentProjectEditor(null)});
 $("deployment-cancel").addEventListener("click",resetDeploymentForm);
 $("deployment-form").addEventListener("submit",saveDeploymentServer);
+$("deployment-project-cancel").addEventListener("click",resetDeploymentProjectForm);
+$("deployment-project-form").addEventListener("submit",saveDeploymentProject);
 $("deployment-form").elements.namedItem("authType").addEventListener("change",function(){deploymentTestToken="";updateDeploymentAuthFields()});
 ["host","port","username","sshPassword","sshPrivateKey"].forEach(function(name){
   $("deployment-form").elements.namedItem(name).addEventListener("input",function(){

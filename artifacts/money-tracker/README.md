@@ -6,7 +6,7 @@ From this folder, run `node server.js` (or `npm start`). The server uses `PORT`,
 
 The app has one login and no sign-up. Set `MONGODB_URI`, `TRACKER_USER_ID`, `TRACKER_PASSWORD`, `SESSION_SECRET`, and `CREDENTIALS_VAULT_PASSWORD` in Replit Secrets or in a private `.env` file on your VPS. The vault password must be at least 16 characters. The server refuses to start if any are missing. Never commit `.env` or put secret values in `ecosystem.config.cjs`. Successful sign-ins use an HttpOnly, SameSite cookie that expires after 3 days; sessions are held in server memory and sign-out invalidates the session. Restarting the server requires signing in again.
 
-Structured records live in the `airavata_money_tracker_state` MongoDB collection: money entries, both deletion logs, client details and payment/invoice history, Invoice Management metadata, reminders, notifications, browser push subscriptions, Task/Notes entries, encrypted Credentials vault entries, and deployment-server records. Generated and uploaded PDFs are stored in the `airavata_documents` GridFS bucket. Credential labels and values remain encrypted with AES-256-GCM using a key derived from the separate vault password; the password itself is never stored in MongoDB. Deployment server SSH passwords and private keys are also encrypted at rest using this environment secret and are never returned by server APIs. Losing or rotating `CREDENTIALS_VAULT_PASSWORD` without re-encrypting vault and deployment-server credentials makes them unreadable. Payment edits require a reason and retain before/after adjustment history.
+Structured records live in the `airavata_money_tracker_state` MongoDB collection: money entries, both deletion logs, client details and payment/invoice history, Invoice Management metadata, reminders, notifications, browser push subscriptions, Task/Notes entries, encrypted Credentials vault entries, and deployment server/project records. Generated and uploaded PDFs are stored in the `airavata_documents` GridFS bucket. Credential labels and values remain encrypted with AES-256-GCM using a key derived from the separate vault password; the password itself is never stored in MongoDB. Deployment server SSH passwords and private keys are also encrypted at rest using this environment secret and are never returned by server APIs. Losing or rotating `CREDENTIALS_VAULT_PASSWORD` without re-encrypting vault and deployment-server credentials makes them unreadable. Deployment project commands are restricted to package-manager scripts; project setup does not run them. Payment edits require a reason and retain before/after adjustment history.
 
 ## VPS setup
 
@@ -54,6 +54,8 @@ API:
 - `/api/push` → signed-in browser push subscription and public-key endpoints
 - `/api/notes` → signed-in task-note list and create/update/delete endpoints
 - `/api/credentials` → signed-in, vault-unlocked encrypted credential list and create/update/delete endpoints
+- `/api/deployment-servers` → signed-in VPS connection management, encrypted SSH credentials, and connection tests
+- `/api/deployment-projects` → signed-in project configuration under a VPS and read-only PM2 status refresh
 
 The Dashboard displays both the older reversible ledger log and the summary-only permanent deletion log. New deletes require confirmation; their original record contents and PDFs are not retained in the audit log.
 

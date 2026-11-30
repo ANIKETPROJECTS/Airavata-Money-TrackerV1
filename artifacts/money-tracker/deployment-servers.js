@@ -7,7 +7,9 @@ const require = createRequire(import.meta.url);
 const { Client } = require('ssh2');
 const connectionTimeoutMs = 10_000;
 const maxServers = 25;
+const maxProjects = 250;
 const maxProbeOutput = 12_000;
+const maxPm2Output = 1_000_000;
 const pendingTestLifetimeMs = 10 * 60 * 1000;
 const outgoingIpCacheMs = 5 * 60 * 1000;
 const probeScript = [
@@ -92,6 +94,57 @@ export function validDeploymentServerRecord(server) {
     && ['password', 'privateKey', 'secret', 'sshPassword', 'sshPrivateKey'].every(field => !(field in server)));
 }
 
+function validProjectPath(value) {
+  if (typeof value !== 'string' || value.length < 2 || value.length > 500
+      || !value.startsWith('/') || value.includes('\\')
+      || !/^[A-Za-z0-9_ .@+-/]+$/.test(value)) return false;
+  const parts = value.split('/');
+  return parts.every(part => part !== '.' && part !== '..')
+    && value !== '/' && value.replace(/\/+/g, '/') === value;
+}
+
+function validGitBranch(value) {
+  if (typeof value !== 'string' || value.length < 1 || value.length > 200
+      || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value)
+      || value.includes('..') || value.includes('//') || value.endsWith('/')
+      || value.endsWith('.') || value.startsWith('-')) return false;
+  return value.split('/').every(part => part && !part.startsWith('.') && !part.endsWith('.lock'));
+}
+
+function validPackageScriptCommand(value, allowStartAlias = false) {
+  const script = '[A-Za-z0-9][A-Za-z0-9:_-]{0,79}';
+  const patterns = [
+    new RegExp(`^(?:npm|pnpm) run ${script}$`),
+    new RegExp(`^yarn (?:run )?${script}$`)
+  ];
+  if (allowStartAlias) patterns.push(/^(?:npm|pnpm|yarn) start$/);
+  return patterns.some(pattern => pattern.test(value));
+}
+
+function validInstallCommand(value) {
+  return ['npm install', 'npm ci', 'pnpm install', 'pnpm install --frozen-lockfile', 'yarn install', 'yarn install --frozen-lockfile'].includes(value);
+}
+
+export function validDeploymentProjectRecord(project) {
+  const lastDeploy = project?.lastDeploy;
+  return Boolean(project && typeof project === 'object'
+    && typeof project.id === 'string' && project.id.length > 0 && project.id.length <= 100
+    && typeof project.serverId === 'string' && project.serverId.length > 0 && project.serverId.length <= 100
+    && typeof project.name === 'string' && project.name.trim() && project.name.length <= 120
+    && validProjectPath(project.folderPath)
+    && validGitBranch(project.gitBranch)
+    && typeof project.pm2Name === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(project.pm2Name)
+    && typeof project.installCommand === 'string' && validInstallCommand(project.installCommand)
+    && typeof project.buildCommand === 'string' && validPackageScriptCommand(project.buildCommand)
+    && typeof project.startCommand === 'string' && validPackageScriptCommand(project.startCommand, true)
+    && lastDeploy && typeof lastDeploy === 'object'
+    && ['never', 'success', 'failed'].includes(lastDeploy.status)
+    && (lastDeploy.completedAt === null || validDateTime(lastDeploy.completedAt))
+    && typeof lastDeploy.message === 'string' && lastDeploy.message.length <= 500
+    && validDateTime(project.createdAt) && validDateTime(project.updatedAt)
+    && !['password', 'privateKey', 'secret'].some(field => field in project));
+}
+
 function cleanText(value, maxLength) {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
@@ -172,7 +225,7 @@ function parseProbeOutput(output, responseTimeMs, fingerprint) {
   };
 }
 
-function runSshProbe(fields, hostKeyFingerprint = '') {
+function runSshCommand(fields, hostKeyFingerprint, script, outputLimit = maxProbeOutput) {
   return resolvePublicTarget(fields.host).then(host => new Promise((resolve, reject) => {
     const client = new Client();
     const startedAt = Date.now();
@@ -195,7 +248,7 @@ function runSshProbe(fields, hostKeyFingerprint = '') {
         return;
       }
       try {
-        resolve(parseProbeOutput(output, Date.now() - startedAt, fingerprint));
+        resolve({ output, responseTimeMs: Date.now() - startedAt, fingerprint });
       } catch (parseError) {
         reject(parseError);
       }
@@ -207,11 +260,11 @@ function runSshProbe(fields, hostKeyFingerprint = '') {
     }, connectionTimeoutMs);
     client.on('error', error => finish(error));
     client.on('ready', () => {
-      client.exec(`bash -lc ${shellQuote(probeScript)}`, { pty: false }, (error, stream) => {
+      client.exec(`bash -lc ${shellQuote(script)}`, { pty: false }, (error, stream) => {
         if (error) return finish(error);
         stream.on('data', chunk => {
           output += chunk.toString('utf8');
-          if (output.length + stderr.length > maxProbeOutput) {
+          if (output.length + stderr.length > outputLimit) {
             const tooMuch = new Error('The VPS returned more information than expected.');
             tooMuch.code = 'ERR_PROBE_OUTPUT';
             finish(tooMuch);
@@ -219,7 +272,7 @@ function runSshProbe(fields, hostKeyFingerprint = '') {
         });
         stream.stderr.on('data', chunk => {
           stderr += chunk.toString('utf8');
-          if (output.length + stderr.length > maxProbeOutput) {
+          if (output.length + stderr.length > outputLimit) {
             const tooMuch = new Error('The VPS returned more information than expected.');
             tooMuch.code = 'ERR_PROBE_OUTPUT';
             finish(tooMuch);
@@ -264,6 +317,11 @@ function runSshProbe(fields, hostKeyFingerprint = '') {
       finish(error);
     }
   }));
+}
+
+async function runSshProbe(fields, hostKeyFingerprint = '') {
+  const result = await runSshCommand(fields, hostKeyFingerprint, probeScript);
+  return parseProbeOutput(result.output, result.responseTimeMs, result.fingerprint);
 }
 
 function mappedConnectionError(error) {
@@ -406,9 +464,142 @@ async function outgoingPublicIp() {
   return ip;
 }
 
+function parseDeploymentProjectFields(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const fields = {
+    name: cleanText(body.name, 120),
+    serverId: cleanText(body.serverId, 100),
+    folderPath: cleanText(body.folderPath, 500),
+    gitBranch: cleanText(body.gitBranch ?? 'main', 200),
+    pm2Name: cleanText(body.pm2Name, 101),
+    installCommand: cleanText(body.installCommand ?? 'npm install', 200),
+    buildCommand: cleanText(body.buildCommand ?? 'npm run build', 200),
+    startCommand: cleanText(body.startCommand ?? 'npm start', 200)
+  };
+  if (!fields.name || !fields.serverId || !validProjectPath(fields.folderPath)
+      || !validGitBranch(fields.gitBranch)
+      || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/.test(fields.pm2Name || '')
+      || !validInstallCommand(fields.installCommand)
+      || !validPackageScriptCommand(fields.buildCommand)
+      || !validPackageScriptCommand(fields.startCommand, true)) return null;
+  return fields;
+}
+
+function publicDeploymentProject(project) {
+  return {
+    id: project.id,
+    serverId: project.serverId,
+    name: project.name,
+    folderPath: project.folderPath,
+    gitBranch: project.gitBranch,
+    pm2Name: project.pm2Name,
+    installCommand: project.installCommand,
+    buildCommand: project.buildCommand,
+    startCommand: project.startCommand,
+    lastDeploy: project.lastDeploy,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt
+  };
+}
+
+function buildDeploymentProject(fields, id = randomUUID(), prior = null) {
+  const now = new Date().toISOString();
+  return {
+    id,
+    ...fields,
+    lastDeploy: prior?.lastDeploy || { status: 'never', completedAt: null, message: 'Not deployed yet.' },
+    createdAt: prior?.createdAt || now,
+    updatedAt: now
+  };
+}
+
+function parsePm2Processes(output) {
+  const match = output.match(/\[\s*(?:\{|\])/);
+  const start = match ? match.index : -1;
+  if (start < 0) throw new Error('PM2 returned invalid status data.');
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let index = start; index < output.length; index += 1) {
+    const character = output[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === '[' || character === '{') depth += 1;
+    else if (character === ']' || character === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        end = index;
+        break;
+      }
+    }
+  }
+  if (end < start) throw new Error('PM2 returned invalid status data.');
+  let processes;
+  try {
+    processes = JSON.parse(output.slice(start, end + 1));
+  } catch {
+    throw new Error('PM2 returned invalid status data.');
+  }
+  if (!Array.isArray(processes) || processes.length > 500) throw new Error('PM2 returned an unexpected process list.');
+  return processes.map(process => ({
+    name: typeof process?.pm2_env?.name === 'string' ? process.pm2_env.name : (typeof process?.name === 'string' ? process.name : ''),
+    status: typeof process?.pm2_env?.status === 'string' ? process.pm2_env.status.toLowerCase() : 'unknown',
+    uptime: Number(process?.pm2_env?.pm_uptime)
+  }));
+}
+
+function projectRuntimeStatus(project, processes) {
+  const matches = processes.filter(process => process.name === project.pm2Name);
+  if (!matches.length) return { projectId: project.id, status: 'missing', uptimeMs: null };
+  const states = matches.map(process => process.status);
+  const status = states.includes('errored') ? 'errored'
+    : states.includes('online') ? 'online'
+      : states.every(value => value === 'stopped') ? 'stopped' : 'stopped';
+  const activeProcess = matches.find(process => process.status === 'online' && Number.isFinite(process.uptime) && process.uptime > 0);
+  return {
+    projectId: project.id,
+    status,
+    uptimeMs: activeProcess ? Math.max(0, Date.now() - activeProcess.uptime) : null
+  };
+}
+
+async function queryProjectServerStatus(server, projects, store, credentialsVaultPassword, deriveKey) {
+  let key;
+  try {
+    key = deriveServerKey(store, credentialsVaultPassword, deriveKey);
+    const secret = readServerSecret(server, key);
+    const result = await runSshCommand({ ...server, secret }, server.hostKeyFingerprint, 'pm2 jlist', maxPm2Output);
+    const processes = parsePm2Processes(result.output);
+    return {
+      serverId: server.id,
+      refreshedAt: new Date().toISOString(),
+      error: null,
+      fingerprint: result.fingerprint,
+      projects: projects.map(project => projectRuntimeStatus(project, processes))
+    };
+  } catch (error) {
+    return {
+      serverId: server.id,
+      refreshedAt: new Date().toISOString(),
+      error: mappedConnectionError(error),
+      fingerprint: '',
+      projects: projects.map(project => ({ projectId: project.id, status: 'unavailable', uptimeMs: null }))
+    };
+  } finally {
+    if (key) key.fill(0);
+  }
+}
+
 export function registerDeploymentServerRoutes(app, dependencies) {
   const { requireLogin, readStore, save, credentialsVaultPassword, deriveKey, readSession } = dependencies;
   app.use('/api/deployment-servers', requireLogin);
+  app.use('/api/deployment-projects', requireLogin);
 
   app.get('/api/deployment-servers/outgoing-ip', async (_req, res) => {
     try {
@@ -606,6 +797,9 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     const store = readStore();
     const index = store.deploymentServers.findIndex(item => item.id === req.params.id);
     if (index < 0) return res.status(404).json({ error: 'Server not found.' });
+    if (store.deploymentProjects.some(project => project.serverId === req.params.id)) {
+      return res.status(409).json({ error: 'Move or delete this server’s projects before deleting the server.' });
+    }
     const [server] = store.deploymentServers.splice(index, 1);
     store.recordDeletionLog.unshift({
       id: randomUUID(),
@@ -615,6 +809,100 @@ export function registerDeploymentServerRoutes(app, dependencies) {
       summary: `Deployment server ${server.name} deleted`,
       amount: null,
       details: `${server.host}:${server.port}`
+    });
+    await save(store);
+    res.status(204).end();
+  });
+
+  app.get('/api/deployment-projects', (_req, res) => {
+    res.json(readStore().deploymentProjects.map(publicDeploymentProject));
+  });
+
+  app.post('/api/deployment-projects/status', async (req, res) => {
+    const store = readStore();
+    const requestedServerId = req.body?.serverId;
+    const server = requestedServerId
+      ? store.deploymentServers.find(item => item.id === requestedServerId)
+      : null;
+    if (requestedServerId && !server) return res.status(404).json({ error: 'Server not found.' });
+    if (!checkTestRateLimit(sessionIdFor(req, readSession))) {
+      return res.status(429).json({ error: 'Too many SSH status checks. Wait five minutes and try again.' });
+    }
+    const targets = server
+      ? [server]
+      : store.deploymentServers.filter(item => store.deploymentProjects.some(project => project.serverId === item.id));
+    const groups = [];
+    let fingerprintChanged = false;
+    for (let index = 0; index < targets.length; index += 3) {
+      const batch = await Promise.all(targets.slice(index, index + 3).map(async target => {
+        const projects = store.deploymentProjects.filter(project => project.serverId === target.id);
+        if (!projects.length) {
+          return { serverId: target.id, refreshedAt: new Date().toISOString(), error: null, projects: [] };
+        }
+        const result = await queryProjectServerStatus(target, projects, store, credentialsVaultPassword, deriveKey);
+        if (!result.error && !target.hostKeyFingerprint) {
+          target.hostKeyFingerprint = result.fingerprint;
+          target.updatedAt = new Date().toISOString();
+          fingerprintChanged = true;
+        }
+        delete result.fingerprint;
+        return result;
+      }));
+      groups.push(...batch);
+    }
+    if (fingerprintChanged) await save(store);
+    res.json({ groups });
+  });
+
+  app.post('/api/deployment-projects', async (req, res) => {
+    const fields = parseDeploymentProjectFields(req.body);
+    if (!fields) return res.status(400).json({ error: 'Check the project details, absolute folder path, Git branch, and supported package-manager commands.' });
+    const store = readStore();
+    if (store.deploymentProjects.length >= maxProjects) return res.status(400).json({ error: `You can save up to ${maxProjects} projects.` });
+    if (!store.deploymentServers.some(server => server.id === fields.serverId)) return res.status(404).json({ error: 'Selected server not found.' });
+    const duplicate = store.deploymentProjects.some(project => project.serverId === fields.serverId
+      && (project.name.toLocaleLowerCase() === fields.name.toLocaleLowerCase()
+        || project.folderPath === fields.folderPath
+        || project.pm2Name.toLocaleLowerCase() === fields.pm2Name.toLocaleLowerCase()));
+    if (duplicate) return res.status(409).json({ error: 'This server already has a project with the same name, folder path, or PM2 process name.' });
+    const project = buildDeploymentProject(fields);
+    store.deploymentProjects.unshift(project);
+    await save(store);
+    res.status(201).json(publicDeploymentProject(project));
+  });
+
+  app.put('/api/deployment-projects/:id', async (req, res) => {
+    const fields = parseDeploymentProjectFields(req.body);
+    if (!fields) return res.status(400).json({ error: 'Check the project details, absolute folder path, Git branch, and supported package-manager commands.' });
+    const store = readStore();
+    const project = store.deploymentProjects.find(item => item.id === req.params.id);
+    if (!project) return res.status(404).json({ error: 'Project not found.' });
+    if (!store.deploymentServers.some(server => server.id === fields.serverId)) return res.status(404).json({ error: 'Selected server not found.' });
+    const duplicate = store.deploymentProjects.some(item => item.id !== project.id && item.serverId === fields.serverId
+      && (item.name.toLocaleLowerCase() === fields.name.toLocaleLowerCase()
+        || item.folderPath === fields.folderPath
+        || item.pm2Name.toLocaleLowerCase() === fields.pm2Name.toLocaleLowerCase()));
+    if (duplicate) return res.status(409).json({ error: 'This server already has a project with the same name, folder path, or PM2 process name.' });
+    const updated = buildDeploymentProject(fields, project.id, project);
+    store.deploymentProjects[store.deploymentProjects.indexOf(project)] = updated;
+    await save(store);
+    res.json(publicDeploymentProject(updated));
+  });
+
+  app.delete('/api/deployment-projects/:id', async (req, res) => {
+    const store = readStore();
+    const index = store.deploymentProjects.findIndex(item => item.id === req.params.id);
+    if (index < 0) return res.status(404).json({ error: 'Project not found.' });
+    const [project] = store.deploymentProjects.splice(index, 1);
+    const server = store.deploymentServers.find(item => item.id === project.serverId);
+    store.recordDeletionLog.unshift({
+      id: randomUUID(),
+      deletedAt: new Date().toISOString(),
+      recordType: 'deploymentProject',
+      recordId: project.id,
+      summary: `Deployment project ${project.name} deleted`,
+      amount: null,
+      details: `${server?.name || 'Unknown server'} · ${project.folderPath}`.slice(0, 500)
     });
     await save(store);
     res.status(204).end();
