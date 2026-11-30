@@ -10,6 +10,7 @@ import multer from 'multer';
 import dotenv from 'dotenv';
 import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
 import {
+  closeDeploymentTerminalsForSession,
   registerDeploymentServerRoutes,
   validDeploymentProjectRecord,
   validDeploymentServerRecord
@@ -1025,6 +1026,7 @@ app.post('/api/auth/logout', async (req, res) => {
       process.stderr.write('Authentication session could not be revoked.\n');
       return res.status(503).json({ error: 'Sign-out is temporarily unavailable. Try again shortly.' });
     }
+    closeDeploymentTerminalsForSession(session.id);
     activeSessions.delete(session.id);
     for (const [token, unlocked] of credentialsVaultUnlocks) {
       if (unlocked.sessionId === session.id) clearCredentialsVaultUnlock(token);
