@@ -9,6 +9,7 @@ import PDFDocument from 'pdfkit';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
+import { registerDeploymentServerRoutes, validDeploymentServerRecord } from './deployment-servers.js';
 const require = createRequire(import.meta.url);
 const webPush = require('web-push');
 
@@ -430,7 +431,7 @@ function decryptCredential(record, key) {
   return { id: record.id, ...payload, createdAt: record.createdAt, updatedAt: record.updatedAt };
 }
 
-const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'credential'];
+const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'credential', 'deploymentServer'];
 function validPermanentDeletion(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && permanentDeletionTypes.includes(record.recordType)
@@ -451,7 +452,8 @@ function safeOriginalName(value) {
 function normalizeStore(data) {
   const store = Array.isArray(data) ? {
     entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [],
-    reminders: [], notifications: [], pushSubscriptions: [], notes: [], credentialsVaultSalt: '', credentials: []
+    reminders: [], notifications: [], pushSubscriptions: [], notes: [], credentialsVaultSalt: '', credentials: [],
+    deploymentServers: []
   } : {
     ...data,
     recordDeletionLog: data.recordDeletionLog || [],
@@ -462,17 +464,21 @@ function normalizeStore(data) {
     pushSubscriptions: data.pushSubscriptions || [],
     notes: (data.notes || []).map(note => ({ ...note, status: note.status || 'pending' })),
     credentialsVaultSalt: data.credentialsVaultSalt || '',
-    credentials: data.credentials || []
+    credentials: data.credentials || [],
+    deploymentServers: data.deploymentServers || []
   };
   if (!store || !Array.isArray(store.entries) || !Array.isArray(store.deletionLog)
       || !Array.isArray(store.recordDeletionLog)
       || !Array.isArray(store.clients) || !Array.isArray(store.documents)
       || !Array.isArray(store.reminders) || !Array.isArray(store.notifications) || !Array.isArray(store.pushSubscriptions)
-      || !Array.isArray(store.notes) || !Array.isArray(store.credentials)
+      || !Array.isArray(store.notes) || !Array.isArray(store.credentials) || !Array.isArray(store.deploymentServers)
       || (store.credentialsVaultSalt !== '' && !validVaultSalt(store.credentialsVaultSalt))
       || (store.credentials.length > 0 && !validVaultSalt(store.credentialsVaultSalt))
+      || (store.deploymentServers.length > 0 && !validVaultSalt(store.credentialsVaultSalt))
       || store.credentials.some(item => !validCredentialEnvelope(item))
       || new Set(store.credentials.map(item => item.id)).size !== store.credentials.length
+      || store.deploymentServers.some(item => !validDeploymentServerRecord(item))
+      || new Set(store.deploymentServers.map(item => item.id)).size !== store.deploymentServers.length
       || store.entries.some(e => !valid(e) || typeof e.id !== 'string')
       || new Set(store.entries.map(e => e.id)).size !== store.entries.length
       || store.deletionLog.some(item => !item || typeof item.id !== 'string'
@@ -1481,6 +1487,15 @@ app.delete('/api/credentials/:id', (req, res) => {
   logPermanentDeletion(store, 'credential', record.id, 'Credential entry', null, 'Credentials vault');
   save(store);
   res.status(204).end();
+});
+
+registerDeploymentServerRoutes(app, {
+  requireLogin,
+  readStore,
+  save,
+  credentialsVaultPassword,
+  deriveKey: deriveCredentialsVaultKey,
+  readSession
 });
 
 app.use('/api/notifications', requireLogin);

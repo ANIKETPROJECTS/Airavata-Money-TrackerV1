@@ -21,6 +21,7 @@
     "mongodb": "^7.9.1",
     "multer": "^2.5.0",
     "pdfkit": "^0.21.0",
+    "ssh2": "^1.17.0",
     "web-push": "^4.0.0"
   },
   "devDependencies": {

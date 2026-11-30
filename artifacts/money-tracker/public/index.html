@@ -387,6 +387,34 @@ td.note{color:#344256}
 .credential-detail-row:last-child{margin-bottom:0}
 .credential-details pre{margin:4px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:12px;line-height:1.6;color:#344256}
 .credential-card-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:12px}
+.deployment-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.deployment-intro{margin:-8px 0 18px;color:var(--muted);font-size:13px}
+.deployment-ip-card{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:16px 0}
+.deployment-ip-card h2{margin:0 0 4px}
+.deployment-ip-value{font:600 16px ui-monospace,SFMono-Regular,Consolas,monospace;color:#243247;overflow-wrap:anywhere}
+.deployment-form{margin:16px 0}
+.deployment-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.deployment-form-grid h2{margin:0}
+.deployment-form-grid label{display:flex;flex-direction:column}
+.deployment-form-grid input,.deployment-form-grid select,.deployment-form-grid textarea{width:100%;font:inherit}
+.deployment-form-grid textarea{min-height:150px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.deployment-wide{grid-column:1/-1}
+.deployment-form-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.deployment-secret-hint{margin:0;color:var(--muted);font-size:12px}
+.deployment-result{margin:0;padding:11px 13px;border-radius:9px;background:#f4f7fb;overflow-wrap:anywhere}
+.deployment-result.ok{background:var(--green-bg);color:#17663c}
+.deployment-result.err{background:var(--red-bg);color:#9e211a}
+.deployment-server-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-top:14px}
+.deployment-server-card{display:flex;flex-direction:column;gap:12px}
+.deployment-server-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.deployment-server-head h2{margin:0 0 3px;overflow-wrap:anywhere}
+.deployment-server-meta,.deployment-test-details{margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.deployment-status{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.deployment-status.connected{background:var(--green-bg);color:var(--green)}
+.deployment-status.failed{background:var(--red-bg);color:var(--red)}
+.deployment-status.never{background:#eef2f7;color:#64748b}
+.deployment-card-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:auto}
+.deployment-fingerprint{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
 ::selection{background:#d9eaff;color:#14365f}
 @media(max-width:1100px){
   nav{width:238px}
@@ -434,6 +462,12 @@ td.note{color:#344256}
   .credentials-toolbar-heading{align-items:flex-start;flex-direction:column}
   .credential-top-actions{width:100%}
   .credential-top-actions button{flex:1}
+  .deployment-form-grid{grid-template-columns:1fr}
+  .deployment-wide{grid-column:auto}
+  .deployment-ip-card{align-items:flex-start;flex-direction:column}
+  .deployment-toolbar{width:100%}
+  .deployment-toolbar button{flex:1}
+  .deployment-server-list{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -465,6 +499,7 @@ td.note{color:#344256}
   <button data-view="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14h.5a4 4 0 0 1 4 4v2"/></svg>Client Tracking</button>
   <button data-view="documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Invoice Management</button>
   <button data-view="credentials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Credentials</button>
+  <button data-view="deployments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h8M11 17h8"/></svg>Deployments</button>
   <button data-view="reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6M19 5l1.5 1.5"/></svg>Reminders</button>
   <button data-view="notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Notifications<span class="nav-badge" id="notification-badge" hidden>0</span></button>
   </div>
@@ -550,6 +585,36 @@ td.note{color:#344256}
       </div>
       <div id="credentials-list" class="credential-cards"></div>
     </div>
+  </section>
+  <section id="v-deployments" class="view" hidden>
+    <div class="section-heading">
+      <h1>Deployments</h1>
+      <div class="deployment-toolbar"><button class="page-button" id="deployment-test-all" type="button">Test all servers</button><button class="btn g" id="deployment-add-button" type="button">Add server</button></div>
+    </div>
+    <p class="deployment-intro">Manage VPS connection settings and check each server’s SSH access. This page is available to the app’s single administrator account.</p>
+    <div class="card deployment-ip-card">
+      <div><h2>Backend outgoing IP</h2><p class="deployment-ip-value" id="deployment-public-ip" aria-live="polite">Checking…</p><p class="deployment-server-meta">If connections time out, allow this IP in your VPS firewall.</p></div>
+      <button class="page-button" id="deployment-copy-ip" type="button" disabled>Copy IP</button>
+    </div>
+    <p class="msg" id="deployment-message" role="status" aria-live="polite"></p>
+    <form id="deployment-form" class="card deployment-form deployment-form-grid" hidden>
+      <h2 class="deployment-wide" id="deployment-form-title">Add a VPS server</h2>
+      <label>Display name<input name="name" maxlength="100" required placeholder="Production VPS"></label>
+      <label>IP address or hostname<input name="host" maxlength="253" required autocomplete="off" placeholder="203.0.113.10 or vps.example.com"></label>
+      <label>SSH port<input name="port" type="number" min="1" max="65535" value="22" required></label>
+      <label>Username<input name="username" maxlength="64" required autocomplete="off" value="root"></label>
+      <label>Authentication type<select name="authType" required><option value="password">Password</option><option value="privateKey">Private key</option></select></label>
+      <label id="deployment-password-wrap">SSH password<input name="sshPassword" type="password" maxlength="32000" autocomplete="new-password"></label>
+      <label id="deployment-key-wrap" class="deployment-wide" hidden>SSH private key<textarea name="sshPrivateKey" maxlength="32000" autocomplete="off" spellcheck="false" placeholder="Paste the private key here"></textarea></label>
+      <p class="deployment-secret-hint deployment-wide" id="deployment-secret-hint">The credential is encrypted before it is saved and is never returned to the browser.</p>
+      <div class="deployment-form-actions deployment-wide">
+        <button class="page-button" id="deployment-cancel" type="button">Cancel</button>
+        <button class="page-button" id="deployment-test-connection" type="button">Test connection</button>
+        <button class="btn g" id="deployment-save" type="submit">Save server</button>
+      </div>
+      <p class="deployment-result deployment-wide" id="deployment-form-result" role="status" aria-live="polite" hidden></p>
+    </form>
+    <div id="deployment-server-list" class="deployment-server-list"></div>
   </section>
   <section id="v-clients" class="view" hidden>
     <div class="section-heading"><h1>Client Tracking</h1><button class="btn g" id="client-add-button" type="button">Add client</button></div>
@@ -806,6 +871,7 @@ var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,lo
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false,clientRecordTab="payments";
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
+var deploymentServers=[],editingDeploymentServerId=null,deploymentTestToken="",loadingDeploymentServers=false;
 var credentialListState={search:"",sort:"label"};
 var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
 var reminders=[],reminderNotifications=[],editingReminderId=null,reschedulingReminder=false,cancelingReminderId=null,activeReminderAlertId=null;
@@ -925,6 +991,7 @@ function restoreDeletion(item,btn){
   });
 }
 function load(){
+  if(activeView==="deployments")loadDeploymentServers();
   if(loading)return Promise.resolve();loading=true;if(!loaded)render();
   return Promise.all([
     apiFetch("/api/entries",{credentials:"include",headers:{Accept:"application/json"}}),
@@ -2054,7 +2121,7 @@ function render(){
     var deletedPage=deletedRecords.slice((historyPages.permanentDeletions-1)*pageSize,historyPages.permanentDeletions*pageSize);
     table(recordDeletionBox,deletedPage,[
       {h:"Deleted at",cell:function(td,item){var date=new Date(item.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(item.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
-        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",credential:"Credential"})[item.recordType]||"Record"}},
+        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",credential:"Credential",deploymentServer:"Deployment server"})[item.recordType]||"Record"}},
       {h:"Record",cls:"note",cell:function(td,item){td.textContent=item.summary}},
       {h:"Details",cls:"note",cell:function(td,item){td.textContent=item.details||"—"}},
       {h:"Amount",num:true,cell:function(td,item){td.textContent=item.amount==null?"—":money(item.amount)}}
@@ -2068,14 +2135,215 @@ function render(){
   renderNotes();
   processReminderAlerts();
 }
+function deploymentRequest(url,options,fallback){
+  options=options||{};
+  var headers=Object.assign({Accept:"application/json"},options.headers||{});
+  return apiFetch(url,Object.assign({},options,{credentials:"include",headers:headers}))
+    .then(function(response){
+      if(response.status===204)return null;
+      return response.json().catch(function(){return{}}).then(function(data){
+        if(!response.ok)throw new Error(data.error||fallback||"The server request failed.");
+        return data;
+      });
+    });
+}
+function deploymentMessage(text,isError){
+  $("deployment-message").textContent=text||"";
+  $("deployment-message").className="msg "+(isError?"err":text?"ok":"");
+}
+function deploymentTime(value){
+  var date=new Date(value);
+  return Number.isNaN(date.getTime())?"Unknown time":date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+}
+function deploymentStatusLabel(server){
+  if(!server.lastTest)return{label:"Never tested",className:"never"};
+  return server.lastTest.status==="connected"?{label:"Connected",className:"connected"}:{label:"Failed",className:"failed"};
+}
+function deploymentTestSummary(test){
+  if(!test)return"No connection test has been run yet.";
+  if(test.status!=="connected")return test.message+" · Last tested "+deploymentTime(test.testedAt);
+  return "Connected successfully · "+[
+    test.hostname||"Unknown hostname",
+    test.os||"Unknown OS",
+    "Node "+(test.software.node||"—"),
+    "npm "+(test.software.npm||"—"),
+    "Git "+(test.software.git||"—"),
+    "PM2 "+(test.software.pm2||"—"),
+    Number.isInteger(test.responseTimeMs)?test.responseTimeMs+" ms":"",
+    "Tested "+deploymentTime(test.testedAt)
+  ].filter(Boolean).join(" · ");
+}
+function loadDeploymentServers(){
+  if(loadingDeploymentServers)return Promise.resolve();
+  loadingDeploymentServers=true;
+  return deploymentRequest("/api/deployment-servers",{},"Could not load servers.")
+    .then(function(data){
+      if(!Array.isArray(data))throw new Error("Unexpected server list response.");
+      deploymentServers=data;
+      renderDeploymentServers();
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not load servers.",true)})
+    .finally(function(){loadingDeploymentServers=false});
+}
+function renderDeploymentServers(){
+  var box=$("deployment-server-list");
+  if(!deploymentServers.length)return empty(box,"No VPS servers saved yet. Add a server to get started.");
+  box.textContent="";
+  deploymentServers.forEach(function(server){
+    var card=el("article","card deployment-server-card");
+    var header=el("div","deployment-server-head");
+    var title=el("div"),name=el("h2","",server.name),meta=el("p","deployment-server-meta",server.host+":"+server.port+" · "+server.username+" · "+(server.authType==="password"?"Password":"Private key"));
+    var status=deploymentStatusLabel(server),badge=el("span","deployment-status "+status.className,status.label);
+    title.append(name,meta);header.append(title,badge);card.appendChild(header);
+    card.appendChild(el("p","deployment-test-details",deploymentTestSummary(server.lastTest)));
+    if(server.hostKeyFingerprint)card.appendChild(el("p","deployment-fingerprint","Trusted host key: "+server.hostKeyFingerprint));
+    card.appendChild(el("p","deployment-server-meta",server.credentialConfigured?"Credential: •••••• saved":"Credential not configured"));
+    var actions=el("div","deployment-card-actions");
+    var testButton=el("button","page-button","Test connection");testButton.type="button";
+    var editButton=el("button","page-button","Edit");editButton.type="button";
+    var deleteButton=el("button","inline-action","Delete");deleteButton.type="button";deleteButton.classList.add("del");
+    testButton.addEventListener("click",function(){testSavedDeploymentServer(server.id,testButton)});
+    editButton.addEventListener("click",function(){openDeploymentEditor(server)});
+    deleteButton.addEventListener("click",function(){confirmDeleteDeploymentServer(server)});
+    actions.append(testButton,editButton,deleteButton);card.appendChild(actions);box.appendChild(card);
+  });
+}
+function loadDeploymentPublicIp(){
+  $("deployment-public-ip").textContent="Checking…";
+  $("deployment-copy-ip").disabled=true;
+  deploymentRequest("/api/deployment-servers/outgoing-ip",{},"Could not look up the backend IP.")
+    .then(function(data){
+      $("deployment-public-ip").textContent=data.ip;
+      $("deployment-copy-ip").disabled=false;
+    })
+    .catch(function(error){$("deployment-public-ip").textContent=error.message||"Could not determine the backend IP."});
+}
+function deploymentFormPayload(){
+  var form=$("deployment-form"),authType=form.elements.namedItem("authType").value;
+  return {
+    name:form.elements.namedItem("name").value,
+    host:form.elements.namedItem("host").value,
+    port:form.elements.namedItem("port").value,
+    username:form.elements.namedItem("username").value,
+    authType:authType,
+    secret:authType==="password"?form.elements.namedItem("sshPassword").value:form.elements.namedItem("sshPrivateKey").value
+  };
+}
+function updateDeploymentAuthFields(){
+  var form=$("deployment-form"),type=form.elements.namedItem("authType").value;
+  var password=type==="password",server=deploymentServers.find(function(item){return item.id===editingDeploymentServerId});
+  $("deployment-password-wrap").hidden=!password;
+  $("deployment-key-wrap").hidden=password;
+  var passwordInput=form.elements.namedItem("sshPassword"),keyInput=form.elements.namedItem("sshPrivateKey");
+  if(password)keyInput.value="";else passwordInput.value="";
+  passwordInput.required=password&&(!server||server.authType!==type);
+  keyInput.required=!password&&(!server||server.authType!==type);
+}
+function resetDeploymentForm(){
+  var form=$("deployment-form");
+  form.reset();form.hidden=true;editingDeploymentServerId=null;deploymentTestToken="";
+  $("deployment-form-title").textContent="Add a VPS server";
+  $("deployment-save").textContent="Save server";
+  $("deployment-form-result").hidden=true;
+  $("deployment-secret-hint").textContent="The credential is encrypted before it is saved and is never returned to the browser.";
+  updateDeploymentAuthFields();
+}
+function openDeploymentEditor(server){
+  var form=$("deployment-form");
+  form.reset();editingDeploymentServerId=server?server.id:null;deploymentTestToken="";
+  form.hidden=false;
+  $("deployment-form-title").textContent=server?"Edit server":"Add a VPS server";
+  $("deployment-save").textContent=server?"Save changes":"Save server";
+  $("deployment-form-result").hidden=true;
+  if(server){
+    form.elements.namedItem("name").value=server.name;
+    form.elements.namedItem("host").value=server.host;
+    form.elements.namedItem("port").value=String(server.port);
+    form.elements.namedItem("username").value=server.username;
+    form.elements.namedItem("authType").value=server.authType;
+    $("deployment-secret-hint").textContent=server.credentialConfigured
+      ?"•••••• Credential saved. Leave blank to keep it, or enter a replacement."
+      :"No credential saved yet. Enter one before saving.";
+  }else{
+    form.elements.namedItem("port").value="22";
+    form.elements.namedItem("username").value="root";
+    $("deployment-secret-hint").textContent="The credential is encrypted before it is saved and is never returned to the browser.";
+  }
+  updateDeploymentAuthFields();
+  renderDeploymentServers();
+  form.scrollIntoView({behavior:"smooth",block:"start"});
+  form.elements.namedItem("name").focus();
+}
+function setDeploymentTestResult(data,isError){
+  var result=$("deployment-form-result");
+  result.hidden=false;result.className="deployment-result deployment-wide "+(isError?"err":"ok");
+  result.textContent=isError?(data.error||"Connection failed."):deploymentTestSummary(data);
+  if(!isError&&data.hostKeyFingerprint)result.textContent+=" · Host key "+data.hostKeyFingerprint;
+}
+function testDeploymentFormConnection(){
+  var form=$("deployment-form"),button=$("deployment-test-connection");
+  if(!form.reportValidity())return;
+  var payload=deploymentFormPayload();
+  if(editingDeploymentServerId)payload.serverId=editingDeploymentServerId;
+  button.disabled=true;button.textContent="Testing…";deploymentTestToken="";
+  deploymentRequest("/api/deployment-servers/test-connection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},"Connection test failed.")
+    .then(function(data){deploymentTestToken=data.testToken||"";setDeploymentTestResult(data,false)})
+    .catch(function(error){setDeploymentTestResult({error:error.message||"Connection test failed."},true)})
+    .finally(function(){button.disabled=false;button.textContent="Test connection"});
+}
+function testSavedDeploymentServer(id,button){
+  var original=button.textContent;
+  button.disabled=true;button.textContent="Testing…";
+  deploymentRequest("/api/deployment-servers/"+encodeURIComponent(id)+"/test",{method:"POST"},"Connection test failed.")
+    .then(function(data){
+      var server=deploymentServers.find(function(item){return item.id===id});
+      if(server){server.lastTest=data;server.hostKeyFingerprint=data.hostKeyFingerprint||server.hostKeyFingerprint}
+      deploymentMessage("Connected successfully to "+(data.hostname||"the server")+".",false);
+    })
+    .catch(function(error){deploymentMessage(error.message||"Connection test failed.",true);return loadDeploymentServers()})
+    .finally(function(){button.disabled=false;button.textContent=original;renderDeploymentServers()});
+}
+function testAllDeploymentServers(){
+  var button=$("deployment-test-all");
+  if(!deploymentServers.length){deploymentMessage("Add a server before testing all servers.",true);return}
+  button.disabled=true;button.textContent="Testing servers…";deploymentMessage("Testing "+deploymentServers.length+" server"+(deploymentServers.length===1?"":"s")+"…",false);
+  deploymentRequest("/api/deployment-servers/test-all",{method:"POST"},"Could not test all servers.")
+    .then(function(data){
+      deploymentServers=data.results||[];renderDeploymentServers();
+      var connected=deploymentServers.filter(function(server){return server.lastTest&&server.lastTest.status==="connected"}).length;
+      deploymentMessage("Tested "+deploymentServers.length+" servers. "+connected+" connected successfully.",connected!==deploymentServers.length);
+    })
+    .catch(function(error){deploymentMessage(error.message||"Could not test all servers.",true);return loadDeploymentServers()})
+    .finally(function(){button.disabled=false;button.textContent="Test all servers"});
+}
+function saveDeploymentServer(event){
+  event.preventDefault();
+  var form=event.currentTarget;
+  if(!form.reportValidity())return;
+  var payload=deploymentFormPayload();
+  if(deploymentTestToken)payload.testToken=deploymentTestToken;
+  var editing=Boolean(editingDeploymentServerId),url=editing?"/api/deployment-servers/"+encodeURIComponent(editingDeploymentServerId):"/api/deployment-servers";
+  var button=$("deployment-save");button.disabled=true;button.textContent=editing?"Saving…":"Adding…";
+  deploymentRequest(url,{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},"Could not save this server.")
+    .then(function(){resetDeploymentForm();deploymentMessage(editing?"Server details updated.":"Server added.",false);return loadDeploymentServers()})
+    .catch(function(error){deploymentMessage(error.message||"Could not save this server.",true)})
+    .finally(function(){button.disabled=false;button.textContent=editing?"Save changes":"Save server"});
+}
+function confirmDeleteDeploymentServer(server){
+  openDialog("Delete server?","Delete "+server.name+" and its encrypted SSH credential? This cannot be undone.","Delete server",function(){
+    return deploymentRequest("/api/deployment-servers/"+encodeURIComponent(server.id),{method:"DELETE"},"Could not delete this server.")
+      .then(function(){deploymentMessage("Server deleted.",false);return loadDeploymentServers()});
+  },true);
+}
 function show(v){
-  if(!["dashboard","deposit","expense","notes","clients","documents","credentials","reminders","notifications"].includes(v))v="dashboard";
+  if(!["dashboard","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].includes(v))v="dashboard";
   if(v==="credentials"||activeView==="credentials")lockCredentialsVault("",true);
   document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
   activeView=v;
   if(v==="notifications")updatePushStatus();
+  if(v==="deployments")loadDeploymentPublicIp();
 }
 function showLogin(message,isError){
   stopReminderAlert();
@@ -2087,7 +2355,7 @@ function showLogin(message,isError){
 }
 function showTracker(){
   $("login-screen").hidden=true;$("tracker-app").hidden=false;
-  var h=location.hash.slice(1);show(["dashboard","deposit","expense","notes","clients","documents","credentials","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
+  var h=location.hash.slice(1);show(["dashboard","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
   triggerDateOnlyReminders().catch(function(error){$("reminder-message").textContent=error.message||"Could not check date-only reminders."; $("reminder-message").className="msg err"}).finally(function(){load()});
   updatePushStatus();
 }
@@ -2252,6 +2520,27 @@ $("reminder-filter-reset").addEventListener("click",function(){
   $("reminder-search").value="";$("reminder-status-filter").value="all";$("reminder-type-filter").value="all";$("reminder-sort-by").value="dateTime";$("reminder-sort-order").value="asc";renderReminders();
 });
 $("notification-status-filter").addEventListener("change",renderNotifications);
+$("deployment-add-button").addEventListener("click",function(){deploymentMessage("",false);openDeploymentEditor(null)});
+$("deployment-cancel").addEventListener("click",resetDeploymentForm);
+$("deployment-form").addEventListener("submit",saveDeploymentServer);
+$("deployment-form").elements.namedItem("authType").addEventListener("change",function(){deploymentTestToken="";updateDeploymentAuthFields()});
+["host","port","username","sshPassword","sshPrivateKey"].forEach(function(name){
+  $("deployment-form").elements.namedItem(name).addEventListener("input",function(){
+    if(deploymentTestToken){
+      deploymentTestToken="";
+      var result=$("deployment-form-result");result.hidden=false;result.className="deployment-result deployment-wide";result.textContent="Connection details changed. Test the updated details to save a trusted host key.";
+    }
+  });
+});
+$("deployment-test-connection").addEventListener("click",testDeploymentFormConnection);
+$("deployment-test-all").addEventListener("click",testAllDeploymentServers);
+$("deployment-copy-ip").addEventListener("click",function(){
+  var ip=$("deployment-public-ip").textContent;
+  if(!ip||ip==="Checking…"||ip.indexOf("Could not")===0)return;
+  navigator.clipboard.writeText(ip)
+    .then(function(){deploymentMessage("Backend IP copied.",false)})
+    .catch(function(){deploymentMessage("Could not copy the IP. Select and copy it manually.",true)});
+});
 $("push-enable").addEventListener("click",enableBrowserPush);
 $("push-disable").addEventListener("click",disableBrowserPush);
 $("reminder-alert-ok").addEventListener("click",acknowledgeReminderAlert);
