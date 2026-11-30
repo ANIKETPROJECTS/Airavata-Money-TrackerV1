@@ -255,6 +255,24 @@ nav svg{color:#758397}
 .nav-footer{gap:3px;padding-top:12px}
 .nav-footer .admin-button{border-top:1px solid var(--line)!important;color:#526075;padding-top:14px!important}
 .nav-footer .logout-button{color:#526075}
+nav .sidebar-toggle{width:34px;min-width:34px;height:34px;min-height:34px;margin-left:auto;padding:6px;flex:none;border:1px solid var(--line);border-radius:9px;background:#fff;color:#64748b}
+nav .sidebar-toggle:hover{background:#f2f6fb;border-color:#cbd8e7;transform:none}
+nav .sidebar-toggle svg{width:18px;height:18px;transition:transform .18s ease}
+.sidebar-collapsed nav .sidebar-toggle svg{transform:rotate(180deg)}
+@media(min-width:768px){
+  .app nav{transition:width .2s ease,padding .2s ease}
+  .app.sidebar-collapsed nav{width:78px;padding:18px 10px}
+  .app.sidebar-collapsed nav .brand{flex-direction:column;align-items:center;gap:9px;padding:2px 0 18px}
+  .app.sidebar-collapsed nav .brand:after{left:0;right:0}
+  .app.sidebar-collapsed nav .brand-copy{display:none}
+  .app.sidebar-collapsed nav .sidebar-toggle{margin:0 auto}
+  .app.sidebar-collapsed nav .nav-links button,
+  .app.sidebar-collapsed nav .nav-footer button{justify-content:center;padding:10px 6px}
+  .app.sidebar-collapsed nav .nav-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .app.sidebar-collapsed nav .nav-badge{position:absolute;top:2px;right:2px;min-width:15px;padding:0 4px;font-size:9px}
+  .app.sidebar-collapsed nav button[data-view],
+  .app.sidebar-collapsed nav .nav-footer button{position:relative}
+}
 main{padding:34px clamp(20px,4vw,52px);background:radial-gradient(ellipse at 92% 2%,#e8f2ff 0,transparent 30%),linear-gradient(180deg,#f8fafc 0,#f3f6fa 100%);scrollbar-color:#bac6d5 transparent}
 .view{max-width:1540px;margin:0 auto;animation:f .22s ease}
 h1{font-size:25px;font-weight:750;letter-spacing:-.035em;color:#172436}
@@ -404,9 +422,28 @@ td.note{color:#344256}
 .deployment-result{margin:0;padding:11px 13px;border-radius:9px;background:#f4f7fb;overflow-wrap:anywhere}
 .deployment-result.ok{background:var(--green-bg);color:#17663c}
 .deployment-result.err{background:var(--red-bg);color:#9e211a}
+.deployment-list-controls{display:grid;grid-template-columns:minmax(230px,2fr) repeat(2,minmax(160px,1fr)) auto;gap:10px;align-items:end;margin:14px 0;padding:14px}
+.deployment-list-controls label{display:flex;flex-direction:column;gap:4px;color:#536174;font-size:11px;font-weight:650}
+.deployment-list-controls input,.deployment-list-controls select{width:100%;min-width:0;padding:9px 10px;background:#fff;font:inherit}
+.deployment-list-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px}
 .deployment-workspace{display:grid;grid-template-columns:minmax(250px,350px) minmax(0,1fr);align-items:start;gap:14px;margin-top:14px}
 .deployment-server-list{display:flex;flex-direction:column;gap:12px}
-.deployment-server-card{display:flex;flex-direction:column;gap:12px}
+.deployment-server-card{display:flex;flex-direction:column;gap:11px;overflow:hidden;padding:0}
+.deployment-server-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;padding:15px 16px;border:0;border-radius:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer}
+.deployment-server-toggle:hover{background:#f8fbff}
+.deployment-server-toggle:focus-visible{outline:3px solid #137ff04d;outline-offset:-3px}
+.deployment-server-toggle-copy{display:flex;align-items:center;gap:10px;min-width:0}
+.deployment-server-toggle-copy>span:first-child{display:block;min-width:0}
+.deployment-server-toggle h2{margin:0 0 2px;font-size:14px}
+.deployment-server-chevron{width:18px;height:18px;flex:none;color:#7d8b9d;transition:transform .18s ease}
+.deployment-server-toggle[aria-expanded=true] .deployment-server-chevron{transform:rotate(180deg)}
+.deployment-server-count{padding:3px 8px;border-radius:999px;background:#eef4fb;color:#48617d;font-size:10px;font-weight:700;white-space:nowrap}
+.deployment-server-card-body{display:flex;flex-direction:column;gap:11px;padding:0 15px 15px}
+.deployment-server-projects{padding-top:12px;border-top:1px solid var(--line)}
+.deployment-server-projects-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:9px}
+.deployment-server-projects-head h3{margin:0;font-size:13px}
+.deployment-server-project-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.deployment-server-project-actions button{font-size:11px;padding:7px 9px}
 .deployment-server-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .deployment-server-head h2{margin:0 0 3px;overflow-wrap:anywhere}
 .deployment-server-meta,.deployment-test-details{margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
@@ -420,6 +457,7 @@ td.note{color:#344256}
 .deployment-project-group summary{font-size:13px;font-weight:700;cursor:pointer}
 .deployment-project-group-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:9px 0}
 .deployment-project-list{display:flex;flex-direction:column;gap:5px}
+.deployment-project-list .deployment-project-row{min-height:56px;padding:10px 11px;border:1px solid var(--line);background:#fff}
 .deployment-project-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px;border:1px solid transparent;border-radius:8px;background:#fbfcfe;color:var(--text);text-align:left;cursor:pointer}
 .deployment-project-row:hover,.deployment-project-row.selected{border-color:#b9d4f3;background:#f0f6ff}
 .deployment-project-row-name{font-size:12px;font-weight:700;overflow-wrap:anywhere}
@@ -429,6 +467,7 @@ td.note{color:#344256}
 .deployment-project-detail{margin:0;padding:10px;border-radius:8px;background:#f8fafc;color:#344256;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .deployment-project-detail strong{display:block;color:#66758a;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 .deployment-project-details .deployment-card-actions{margin-top:auto;padding-top:6px}
+.deployment-empty-state{padding:18px;border:1px dashed #cbd6e4;border-radius:12px;background:#fff;color:var(--muted);font-size:12px;text-align:center}
 .deployment-actions-section{padding-top:8px;border-top:1px solid var(--line)}
 .deployment-actions-section h3{margin:0 0 8px;font-size:13px}
 .deployment-action-buttons{display:flex;gap:8px;flex-wrap:wrap}
@@ -501,6 +540,24 @@ td.note{color:#344256}
   .deployment-toolbar button{flex:1}
   .deployment-workspace{grid-template-columns:1fr}
   .deployment-project-details{position:static}
+  .deployment-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .deployment-list-controls label:first-child{grid-column:1/-1}
+  .deployment-list-controls .page-button{width:100%}
+  .app.sidebar-collapsed nav{max-height:78px;padding:9px 12px;overflow:hidden}
+  .app.sidebar-collapsed nav .brand{align-items:center;flex-direction:row;gap:9px;padding:0 4px;margin:0}
+  .app.sidebar-collapsed nav .brand:after{display:none}
+  .app.sidebar-collapsed nav .brand img{width:36px;height:36px}
+  .app.sidebar-collapsed nav .brand-copy{display:grid}
+  .app.sidebar-collapsed nav .nav-links,.app.sidebar-collapsed nav .nav-footer{display:none}
+  .app.sidebar-collapsed nav .sidebar-toggle{margin-left:auto}
+}
+@media(max-width:480px){
+  .deployment-list-controls{grid-template-columns:1fr}
+  .deployment-list-controls label:first-child{grid-column:auto}
+  .deployment-server-toggle{padding:13px}
+  .deployment-server-card-body{padding:0 12px 12px}
+  .deployment-server-projects-head{align-items:flex-start;flex-direction:column}
+  .deployment-server-project-actions{justify-content:flex-start}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -523,22 +580,28 @@ td.note{color:#344256}
 </main>
 <div class="app" id="tracker-app" hidden>
 <nav aria-label="Sections">
-  <div class="brand"><img src="/airavata-mark.png" alt=""><span class="brand-copy"><strong>Airavata</strong><span>Management Software</span><small>We Create · Innovate · Elevate</small></span></div>
-  <div class="nav-links">
-  <button data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
-  <button data-view="deposit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Deposited</button>
-  <button data-view="expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>Expense</button>
-  <button data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>Task/Notes</button>
-  <button data-view="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14h.5a4 4 0 0 1 4 4v2"/></svg>Client Tracking</button>
-  <button data-view="documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Invoice Management</button>
-  <button data-view="credentials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Credentials</button>
-  <button data-view="deployments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h8M11 17h8"/></svg>Deployments</button>
-  <button data-view="reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6M19 5l1.5 1.5"/></svg>Reminders</button>
-  <button data-view="notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Notifications<span class="nav-badge" id="notification-badge" hidden>0</span></button>
+  <div class="brand">
+    <img src="/airavata-mark.png" alt="">
+    <span class="brand-copy"><strong>Airavata</strong><span>Management Software</span><small>We Create · Innovate · Elevate</small></span>
+    <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="tracker-navigation" title="Collapse sidebar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div class="nav-links" id="tracker-navigation">
+  <button data-view="dashboard" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg><span class="nav-label">Dashboard</span></button>
+  <button data-view="deposit" title="Deposited"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="nav-label">Deposited</span></button>
+  <button data-view="expense" title="Expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg><span class="nav-label">Expense</span></button>
+  <button data-view="notes" title="Task/Notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="nav-label">Task/Notes</span></button>
+  <button data-view="clients" title="Client Tracking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14h.5a4 4 0 0 1 4 4v2"/></svg><span class="nav-label">Client Tracking</span></button>
+  <button data-view="documents" title="Invoice Management"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span class="nav-label">Invoice Management</span></button>
+  <button data-view="credentials" title="Credentials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span class="nav-label">Credentials</span></button>
+  <button data-view="deployments" title="Deployments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h8M11 17h8"/></svg><span class="nav-label">Deployments</span></button>
+  <button data-view="reminders" title="Reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6M19 5l1.5 1.5"/></svg><span class="nav-label">Reminders</span></button>
+  <button data-view="notifications" title="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="nav-label">Notifications</span><span class="nav-badge" id="notification-badge" hidden>0</span></button>
   </div>
   <div class="nav-footer">
-    <button class="logout-button" id="logout-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Sign out</button>
-    <button class="admin-button" id="admin-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>Admin</button>
+    <button class="logout-button" id="logout-button" type="button" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span class="nav-label">Sign out</span></button>
+    <button class="admin-button" id="admin-button" type="button" title="Admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="nav-label">Admin</span></button>
   </div>
 </nav>
 <main>
@@ -624,7 +687,7 @@ td.note{color:#344256}
       <h1>Deployments</h1>
       <div class="deployment-toolbar"><button class="page-button" id="deployment-test-all" type="button">Test all servers</button><button class="page-button" id="deployment-project-add-button" type="button">Add project</button><button class="btn g" id="deployment-add-button" type="button">Add server</button></div>
     </div>
-    <p class="deployment-intro">Manage VPS connections and Node project settings, then refresh each project’s live PM2 status. Deployment actions are not enabled yet. This page is available to the app’s single administrator account.</p>
+    <p class="deployment-intro">Manage VPS connections and PM2 projects. Select a VPS card to view its projects and current status.</p>
     <div class="card deployment-ip-card">
       <div><h2>Backend outgoing IP</h2><p class="deployment-ip-value" id="deployment-public-ip" aria-live="polite">Checking…</p><p class="deployment-server-meta">If connections time out, allow this IP in your VPS firewall.</p></div>
       <button class="page-button" id="deployment-copy-ip" type="button" disabled>Copy IP</button>
@@ -663,6 +726,25 @@ td.note{color:#344256}
         <button class="btn g" id="deployment-project-save" type="submit">Save project</button>
       </div>
     </form>
+    <div class="card deployment-list-controls" aria-label="Search, filter, and sort deployment servers">
+      <label>Search VPS or project<input id="deployment-search" type="search" placeholder="Name, address, process, or folder…" autocomplete="off"></label>
+      <label>Filter<select id="deployment-filter">
+        <option value="all">All VPS servers</option>
+        <option value="connected">Connection successful</option>
+        <option value="attention">Needs attention</option>
+        <option value="with-projects">Has projects</option>
+        <option value="without-projects">No projects</option>
+      </select></label>
+      <label>Sort by<select id="deployment-sort">
+        <option value="name-asc">Name A–Z</option>
+        <option value="name-desc">Name Z–A</option>
+        <option value="projects">Most projects</option>
+        <option value="newest">Recently added</option>
+        <option value="connection">Connection status</option>
+      </select></label>
+      <button class="page-button" id="deployment-filter-reset" type="button">Reset</button>
+      <p class="deployment-list-count" id="deployment-list-count" aria-live="polite"></p>
+    </div>
     <div class="deployment-workspace">
       <div id="deployment-server-list" class="deployment-server-list"></div>
       <aside id="deployment-project-details" class="card deployment-project-details" aria-live="polite"></aside>
@@ -923,7 +1005,7 @@ var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,lo
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false,clientRecordTab="payments";
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
-var deploymentServers=[],deploymentProjects=[],deploymentProjectStatuses={},deploymentServerStatus={},selectedDeploymentProjectId=null;
+var deploymentServers=[],deploymentProjects=[],deploymentProjectStatuses={},deploymentServerStatus={},selectedDeploymentProjectId=null,expandedDeploymentServerId=null;
 var deploymentActionStates={},activeDeploymentActionsByProject={},deploymentActionSources={};
 var editingDeploymentServerId=null,editingDeploymentProjectId=null,deploymentTestToken="",loadingDeploymentServers=false,loadingDeploymentProjects=false,deploymentProjectsLoadPromise=null;
 var credentialListState={search:"",sort:"label"};
@@ -933,11 +1015,20 @@ var reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortO
 var editingEntryId=null,editingEntryType=null,editingPaymentId=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
 var clientHistoryState={payments:{search:"",filter:"all",sort:"date-desc"},invoices:{search:"",filter:"all",sort:"date-desc"}};
 var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
+var sidebarCollapsed=false;
+try{sidebarCollapsed=localStorage.getItem("airavata-sidebar-collapsed")==="true"}catch(_){}
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 function money(n){return fmt.format(n)}
 function fmtDate(d){var p=String(d).split("-");if(p.length!==3)return String(d);var dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));return isNaN(dt)?String(d):dt.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}
 function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
 function $(id){return document.getElementById(id)}
+function applySidebarState(){
+  var app=$("tracker-app"),button=$("sidebar-toggle"),label=sidebarCollapsed?"Expand sidebar":"Collapse sidebar";
+  app.classList.toggle("sidebar-collapsed",sidebarCollapsed);
+  button.setAttribute("aria-expanded",String(!sidebarCollapsed));
+  button.setAttribute("aria-label",label);
+  button.title=label;
+}
 function apiFetch(url,options){
   return fetch(url,options).then(function(response){
     if(response.status===401)showLogin("Your session expired. Sign in again.",true);
@@ -1577,6 +1668,8 @@ function setReminderViewFromNotification(notification){
           openDialog("Project is unavailable","This deployment notification remains in history, but its project no longer exists.","Close");
           return;
         }
+        var notifiedProject=deploymentProjects.find(function(project){return project.id===notification.deploymentProjectId});
+        selectedDeploymentProjectId=notifiedProject.id;expandedDeploymentServerId=notifiedProject.serverId;
         renderDeploymentServers();loadDeploymentActionState(notification.deploymentProjectId,true);
       });
     };
@@ -2308,6 +2401,59 @@ function updateDeploymentProjectServerOptions(){
   else if(deploymentServers.length)select.value=deploymentServers[0].id;
   $("deployment-project-add-button").disabled=!deploymentServers.length;
 }
+function deploymentProjectMatchesSearch(project,search){
+  if(!search)return true;
+  return [project.name,project.folderPath,project.pm2Name,project.gitBranch]
+    .join(" ").toLowerCase().includes(search);
+}
+function deploymentServerMatchesSearch(server,search){
+  if(!search)return true;
+  var serverText=[server.name,server.host,server.port,server.username].join(" ").toLowerCase();
+  return serverText.includes(search)||deploymentProjects.some(function(project){
+    return project.serverId===server.id&&deploymentProjectMatchesSearch(project,search);
+  });
+}
+function deploymentVisibleProjects(server,search){
+  var projects=deploymentProjects.filter(function(project){return project.serverId===server.id});
+  if(!search||[server.name,server.host,server.port,server.username].join(" ").toLowerCase().includes(search))return projects;
+  return projects.filter(function(project){return deploymentProjectMatchesSearch(project,search)});
+}
+function deploymentServerNeedsAttention(server){
+  if(!server.lastTest||server.lastTest.status!=="connected")return true;
+  return deploymentProjects.some(function(project){
+    if(project.serverId!==server.id)return false;
+    var status=deploymentProjectStatuses[project.id];
+    return status&&["errored","stopped","missing","unavailable"].includes(status.status);
+  });
+}
+function filteredDeploymentServers(){
+  var search=$("deployment-search").value.trim().toLowerCase(),filter=$("deployment-filter").value,sort=$("deployment-sort").value;
+  var result=deploymentServers.filter(function(server){
+    var projects=deploymentProjects.filter(function(project){return project.serverId===server.id});
+    if(!deploymentServerMatchesSearch(server,search))return false;
+    if(filter==="connected"&&(!server.lastTest||server.lastTest.status!=="connected"))return false;
+    if(filter==="attention"&&!deploymentServerNeedsAttention(server))return false;
+    if(filter==="with-projects"&&!projects.length)return false;
+    if(filter==="without-projects"&&projects.length)return false;
+    return true;
+  });
+  result.sort(function(a,b){
+    var nameA=String(a.name||"").toLocaleLowerCase(),nameB=String(b.name||"").toLocaleLowerCase();
+    if(sort==="name-desc")return nameB.localeCompare(nameA);
+    if(sort==="projects"){
+      var countA=deploymentProjects.filter(function(project){return project.serverId===a.id}).length;
+      var countB=deploymentProjects.filter(function(project){return project.serverId===b.id}).length;
+      return countB-countA||nameA.localeCompare(nameB);
+    }
+    if(sort==="newest")return String(b.createdAt||"").localeCompare(String(a.createdAt||""))||nameA.localeCompare(nameB);
+    if(sort==="connection"){
+      var rank=function(server){return server.lastTest&&server.lastTest.status==="connected"?0:server.lastTest&&server.lastTest.status==="failed"?1:2};
+      return rank(a)-rank(b)||nameA.localeCompare(nameB);
+    }
+    return nameA.localeCompare(nameB);
+  });
+  return result;
+}
 function renderDeploymentProject(project,container){
   var selected=selectedDeploymentProjectId===project.id;
   var row=el("button","deployment-project-row"+(selected?" selected":""));
@@ -2322,7 +2468,7 @@ function renderDeploymentProject(project,container){
     ?{label:deploymentActionVerb(active.action)+"…",className:"never"}
     :projectStatusLabel(current&&current.status),badge=el("span","deployment-status "+badgeInfo.className,badgeInfo.label);
   label.append(title,meta);row.append(label,badge);
-  row.addEventListener("click",function(){selectedDeploymentProjectId=project.id;renderDeploymentServers();loadDeploymentActionState(project.id,true)});
+  row.addEventListener("click",function(){selectedDeploymentProjectId=project.id;expandedDeploymentServerId=project.serverId;renderDeploymentServers();loadDeploymentActionState(project.id,true)});
   container.appendChild(row);
 }
 function formatDeploymentActionDuration(milliseconds){
@@ -2413,7 +2559,10 @@ function renderDeploymentProjectDetails(){
   var project=deploymentProjects.find(function(item){return item.id===selectedDeploymentProjectId});
   if(!project){
     panel.appendChild(el("h2","","Project details"));
-    panel.appendChild(el("p","deployment-server-meta",deploymentProjects.length?"Select a project from a server group to view its settings and live status.":"Add a project under a server to get started."));
+    var selectedServer=deploymentServers.find(function(server){return server.id===expandedDeploymentServerId});
+    panel.appendChild(el("p","deployment-empty-state",selectedServer
+      ?"Projects for "+selectedServer.name+" are shown in the VPS card. Select a project to see its status and actions."
+      :"Select a VPS card to show its projects, then choose a project to view status and actions."));
     return;
   }
   var server=deploymentServers.find(function(item){return item.id===project.serverId});
@@ -2465,23 +2614,65 @@ function renderDeploymentServers(){
   if($("deployment-test-all").disabled)$("deployment-test-all").title="Wait for the running project action to finish.";
   else $("deployment-test-all").removeAttribute("title");
   updateDeploymentProjectServerOptions();
-  if(!deploymentProjects.some(function(project){return project.id===selectedDeploymentProjectId}))selectedDeploymentProjectId=deploymentProjects.length?deploymentProjects[0].id:null;
-  if(!deploymentServers.length){empty(box,"No VPS servers saved yet. Add a server to get started.");renderDeploymentProjectDetails();return}
+  var visibleServers=filteredDeploymentServers(),search=$("deployment-search").value.trim().toLowerCase();
+  if(expandedDeploymentServerId&&!visibleServers.some(function(server){return server.id===expandedDeploymentServerId}))expandedDeploymentServerId=null;
+  var visibleProjects=visibleServers.flatMap(function(server){return deploymentVisibleProjects(server,search)});
+  var selectedProject=visibleProjects.find(function(project){return project.id===selectedDeploymentProjectId});
+  if(!selectedProject)selectedDeploymentProjectId=null;
+  else expandedDeploymentServerId=selectedProject.serverId;
+  var matchingProjectCount=visibleProjects.length;
+  $("deployment-list-count").textContent=deploymentServers.length
+    ?("Showing "+visibleServers.length+" of "+deploymentServers.length+" VPS servers · "+matchingProjectCount+" matching projects")
+    :"No VPS servers saved yet.";
+  if(!deploymentServers.length){
+    box.innerHTML="";box.appendChild(el("div","deployment-empty-state","Add a VPS server to start organizing projects."));
+    renderDeploymentProjectDetails();return;
+  }
+  if(!visibleServers.length){
+    box.innerHTML="";box.appendChild(el("div","deployment-empty-state","No VPS servers match these search and filter settings."));
+    renderDeploymentProjectDetails();return;
+  }
   box.textContent="";
-  deploymentServers.forEach(function(server){
-    var card=el("article","card deployment-server-card");
-    var header=el("div","deployment-server-head");
-    var title=el("div"),name=el("h2","",server.name),meta=el("p","deployment-server-meta",server.host+":"+server.port+" · "+server.username+" · "+(server.authType==="password"?"Password":"Private key"));
+  visibleServers.forEach(function(server){
+    var projects=deploymentProjects.filter(function(project){return project.serverId===server.id});
+    var matchingProjects=deploymentVisibleProjects(server,search),expanded=expandedDeploymentServerId===server.id;
+    var card=el("article","card deployment-server-card"+(expanded?" expanded":""));
+    var toggle=el("button","deployment-server-toggle");
+    toggle.type="button";toggle.setAttribute("aria-expanded",expanded?"true":"false");
+    if(expanded)toggle.setAttribute("aria-controls","deployment-projects-"+server.id);
+    var copy=el("span","deployment-server-toggle-copy");
+    var copyText=el("span",""),name=el("h2","",server.name);
+    var meta=el("span","deployment-server-meta",server.host+":"+server.port+" · "+server.username);
     var status=deploymentStatusLabel(server),badge=el("span","deployment-status "+status.className,status.label);
-    title.append(name,meta);header.append(title,badge);card.appendChild(header);
-    card.appendChild(el("p","deployment-test-details",deploymentTestSummary(server.lastTest)));
-    if(server.hostKeyFingerprint)card.appendChild(el("p","deployment-fingerprint","Trusted host key: "+server.hostKeyFingerprint));
-    card.appendChild(el("p","deployment-server-meta",server.credentialConfigured?"Credential: •••••• saved":"Credential not configured"));
+    var count=el("span","deployment-server-count",projects.length+" "+(projects.length===1?"project":"projects"));
+    var chevron=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    chevron.setAttribute("viewBox","0 0 24 24");chevron.setAttribute("fill","none");chevron.setAttribute("stroke","currentColor");chevron.setAttribute("stroke-width","2");chevron.setAttribute("aria-hidden","true");chevron.classList.add("deployment-server-chevron");
+    var chevronPath=document.createElementNS("http://www.w3.org/2000/svg","path");chevronPath.setAttribute("d","m6 9 6 6 6-6");chevron.appendChild(chevronPath);
+    copyText.append(name,meta);copy.append(copyText);
+    var toggleSide=el("span","deployment-server-toggle-copy");toggleSide.append(badge,count,chevron);
+    toggle.append(copy,toggleSide);toggle.addEventListener("click",function(){
+      if(expandedDeploymentServerId===server.id){
+        expandedDeploymentServerId=null;
+        var selected=deploymentProjects.find(function(project){return project.id===selectedDeploymentProjectId});
+        if(selected&&selected.serverId===server.id)selectedDeploymentProjectId=null;
+      }else{
+        expandedDeploymentServerId=server.id;
+        var selected=deploymentProjects.find(function(project){return project.id===selectedDeploymentProjectId});
+        if(selected&&selected.serverId!==server.id)selectedDeploymentProjectId=null;
+      }
+      renderDeploymentServers();
+    });
+    card.appendChild(toggle);
+    var body=el("div","deployment-server-card-body");
+    body.appendChild(el("p","deployment-test-details",deploymentTestSummary(server.lastTest)));
+    if(expanded){
+      if(server.hostKeyFingerprint)body.appendChild(el("p","deployment-fingerprint","Trusted host key: "+server.hostKeyFingerprint));
+      body.appendChild(el("p","deployment-server-meta",server.credentialConfigured?"Credential: •••••• saved":"Credential not configured"));
+    }
     var actions=el("div","deployment-card-actions");
     var testButton=el("button","page-button","Test connection");testButton.type="button";
     var editButton=el("button","page-button","Edit");editButton.type="button";
     var deleteButton=el("button","inline-action","Delete");deleteButton.type="button";deleteButton.classList.add("del");
-    var projects=deploymentProjects.filter(function(project){return project.serverId===server.id});
     var serverActionRunning=projects.some(function(project){return Boolean(activeDeploymentActionsByProject[project.id])});
     if(projects.length){deleteButton.disabled=true;deleteButton.title="Move or delete this server’s projects first."}
     if(serverActionRunning){
@@ -2491,26 +2682,28 @@ function renderDeploymentServers(){
     testButton.addEventListener("click",function(){testSavedDeploymentServer(server.id,testButton)});
     editButton.addEventListener("click",function(){openDeploymentEditor(server)});
     if(!projects.length)deleteButton.addEventListener("click",function(){confirmDeleteDeploymentServer(server)});
-    actions.append(testButton,editButton,deleteButton);card.appendChild(actions);box.appendChild(card);
-
-    var group=document.createElement("details");group.className="deployment-project-group";group.open=true;
-    var summary=document.createElement("summary");summary.textContent="Projects ("+projects.length+")";
-    var groupActions=el("div","deployment-project-group-actions");
-    var addProject=el("button","page-button","Add project"),refresh=el("button","page-button","Refresh PM2 status");
-    addProject.type=refresh.type="button";
-    refresh.disabled=serverActionRunning;
-    if(serverActionRunning)refresh.title="PM2 status refresh is paused while a project action is running.";
-    addProject.addEventListener("click",function(){openDeploymentProjectEditor(null,server.id)});
-    refresh.addEventListener("click",function(){refreshDeploymentProjectStatus(server.id,refresh)});
-    groupActions.append(addProject,refresh);group.append(summary,groupActions);
-    var serverStatus=deploymentServerStatus[server.id];
-    if(serverStatus)group.appendChild(el("p","deployment-project-meta",serverStatus.error
-      ?"Last PM2 refresh failed: "+serverStatus.error
-      :"Last PM2 refresh: "+deploymentTime(serverStatus.refreshedAt)));
-    var projectList=el("div","deployment-project-list");
-    if(projects.length)projects.forEach(function(project){renderDeploymentProject(project,projectList)});
-    else projectList.appendChild(el("p","deployment-server-meta","No projects saved for this server yet."));
-    group.appendChild(projectList);card.appendChild(group);
+    actions.append(testButton,editButton,deleteButton);body.appendChild(actions);
+    if(expanded){
+      var projectsSection=el("section","deployment-server-projects"),projectsHead=el("div","deployment-server-projects-head");
+      var heading=el("h3","","Projects"+(matchingProjects.length===projects.length?" ("+projects.length+")":" ("+matchingProjects.length+" of "+projects.length+")"));
+      var projectActions=el("div","deployment-server-project-actions");
+      var addProject=el("button","page-button","Add project"),refresh=el("button","page-button","Refresh PM2 status");
+      addProject.type=refresh.type="button";refresh.disabled=serverActionRunning;
+      if(serverActionRunning)refresh.title="PM2 status refresh is paused while a project action is running.";
+      addProject.addEventListener("click",function(){openDeploymentProjectEditor(null,server.id)});
+      refresh.addEventListener("click",function(){refreshDeploymentProjectStatus(server.id,refresh)});
+      projectActions.append(addProject,refresh);projectsHead.append(heading,projectActions);
+      projectsSection.appendChild(projectsHead);
+      var serverStatus=deploymentServerStatus[server.id];
+      if(serverStatus)projectsSection.appendChild(el("p","deployment-project-meta",serverStatus.error
+        ?"Last PM2 refresh failed: "+serverStatus.error
+        :"Last PM2 refresh: "+deploymentTime(serverStatus.refreshedAt)));
+      var projectList=el("div","deployment-project-list");projectList.id="deployment-projects-"+server.id;
+      if(matchingProjects.length)matchingProjects.forEach(function(project){renderDeploymentProject(project,projectList)});
+      else projectList.appendChild(el("p","deployment-empty-state",projects.length?"No projects match this search.":"No projects yet. Use Add project to add one to this VPS."));
+      projectsSection.appendChild(projectList);body.appendChild(projectsSection);
+    }
+    card.appendChild(body);box.appendChild(card);
   });
   renderDeploymentProjectDetails();
 }
@@ -3116,6 +3309,13 @@ $("deployment-form").addEventListener("submit",saveDeploymentServer);
 $("deployment-project-cancel").addEventListener("click",resetDeploymentProjectForm);
 $("deployment-project-form").addEventListener("submit",saveDeploymentProject);
 $("deployment-form").elements.namedItem("authType").addEventListener("change",function(){deploymentTestToken="";updateDeploymentAuthFields()});
+ $("deployment-search").addEventListener("input",renderDeploymentServers);
+ $("deployment-filter").addEventListener("change",renderDeploymentServers);
+ $("deployment-sort").addEventListener("change",renderDeploymentServers);
+ $("deployment-filter-reset").addEventListener("click",function(){
+   $("deployment-search").value="";$("deployment-filter").value="all";$("deployment-sort").value="name-asc";
+   renderDeploymentServers();$("deployment-search").focus();
+ });
 ["host","port","username","sshPassword","sshPrivateKey"].forEach(function(name){
   $("deployment-form").elements.namedItem(name).addEventListener("input",function(){
     if(deploymentTestToken){
@@ -3137,6 +3337,12 @@ $("push-enable").addEventListener("click",enableBrowserPush);
 $("push-disable").addEventListener("click",disableBrowserPush);
 $("reminder-alert-ok").addEventListener("click",acknowledgeReminderAlert);
 document.querySelectorAll("nav button[data-view]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
+$("sidebar-toggle").addEventListener("click",function(){
+  sidebarCollapsed=!sidebarCollapsed;
+  try{localStorage.setItem("airavata-sidebar-collapsed",String(sidebarCollapsed))}catch(_){}
+  applySidebarState();
+});
+applySidebarState();
 $("retry").addEventListener("click",function(){load()});
 window.addEventListener("hashchange",function(){if(!$("tracker-app").hidden){show(location.hash.slice(1));load()}});
 window.addEventListener("focus",function(){if(!$("tracker-app").hidden)triggerDateOnlyReminders().then(load).catch(function(){load()})});
