@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('ssh2');
-const { WebSocketServer, WebSocket } = require('ws');
 const connectionTimeoutMs = 10_000;
 const maxServers = 25;
 const maxProjects = 250;
@@ -16,8 +15,6 @@ const outgoingIpCacheMs = 5 * 60 * 1000;
 const deploymentActionTimeoutMs = 15 * 60 * 1000;
 const deploymentRollbackTimeoutMs = 2 * 60 * 1000;
 const maxActionEvents = 1_000;
-const maxDeploymentTerminalSessions = 3;
-const deploymentTerminalIdleMs = 15 * 60 * 1000;
 const probeScript = [
   'set +e',
   'printf "AMS_HOSTNAME\\t"',
@@ -54,8 +51,6 @@ const testRequestTimes = new Map();
 const deploymentActions = new Map();
 const activeDeploymentActions = new Map();
 const latestDeploymentActionByProject = new Map();
-const deploymentTerminalSessions = new Map();
-const deploymentTerminalsByServer = new Map();
 let outgoingIpCache = { ip: '', expiresAt: 0 };
 
 function validDateTime(value) {
@@ -660,143 +655,6 @@ function sendDeploymentActionOutput(action, step, streamName, value) {
   sendDeploymentActionEvent(action, { type: 'output', step, stream: streamName, text });
 }
 
-function sendDeploymentTerminalEvent(session, payload) {
-  const event = { id: session.nextEventId++, payload };
-  session.events.push(event);
-  if (session.events.length > 500) session.events.splice(0, session.events.length - 500);
-  const frame = `id: ${event.id}\ndata: ${JSON.stringify(payload)}\n\n`;
-  for (const response of session.subscribers) {
-    if (!response.writableEnded) response.write(frame);
-  }
-  if (session.ws?.readyState === WebSocket.OPEN) {
-    try { session.ws.send(JSON.stringify(payload)); } catch {}
-  }
-}
-
-function writeDeploymentTerminalOutput(session, value) {
-  const output = String(value || '');
-  for (let offset = 0; offset < output.length; offset += 4_000) {
-    const text = output.slice(offset, offset + 4_000);
-    if (text) sendDeploymentTerminalEvent(session, { type: 'output', text });
-  }
-}
-
-function touchDeploymentTerminal(session) {
-  clearTimeout(session.idleTimer);
-  session.idleTimer = setTimeout(() => {
-    closeDeploymentTerminal(session, 'Terminal closed after 15 minutes of inactivity.');
-  }, deploymentTerminalIdleMs);
-  session.idleTimer.unref();
-}
-
-function closeDeploymentTerminal(session, message = 'Terminal disconnected.') {
-  if (!session || session.closed) return;
-  session.closed = true;
-  clearTimeout(session.idleTimer);
-  sendDeploymentTerminalEvent(session, { type: 'closed', text: message });
-  for (const response of session.subscribers) {
-    if (!response.writableEnded) response.end();
-  }
-  session.subscribers.clear();
-  if (session.ws?.readyState === WebSocket.OPEN) {
-    try { session.ws.close(1000, String(message).slice(0, 120)); } catch {}
-  }
-  if (deploymentTerminalSessions.get(session.id) === session) deploymentTerminalSessions.delete(session.id);
-  if (deploymentTerminalsByServer.get(session.serverId) === session.id) {
-    deploymentTerminalsByServer.delete(session.serverId);
-  }
-  try { session.stream?.end(); } catch {}
-  try { session.client?.end(); } catch {}
-}
-
-export function closeDeploymentTerminalsForSession(ownerSessionId) {
-  if (!ownerSessionId) return;
-  for (const session of deploymentTerminalSessions.values()) {
-    if (session.ownerSessionId === ownerSessionId) closeDeploymentTerminal(session, 'Terminal closed because you signed out.');
-  }
-}
-
-function connectDeploymentTerminal(fields, expectedFingerprint, session) {
-  return resolvePublicTarget(fields.host).then(host => new Promise((resolve, reject) => {
-    const client = new Client();
-    session.client = client;
-    let fingerprint = '';
-    let hostKeyChanged = false;
-    let shellReady = false;
-    let settled = false;
-    const finish = error => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (error) {
-        client.end();
-        if (hostKeyChanged) {
-          const changed = new Error('Host key changed. Verify the VPS identity before reconnecting.');
-          changed.code = 'ERR_HOST_KEY_CHANGED';
-          reject(changed);
-        } else reject(error);
-      } else resolve({ fingerprint });
-    };
-    const timer = setTimeout(() => {
-      const timeout = new Error('SSH connection timed out.');
-      timeout.code = 'ETIMEDOUT';
-      finish(timeout);
-    }, connectionTimeoutMs);
-    client.on('error', error => {
-      if (!shellReady) finish(error);
-      else closeDeploymentTerminal(session, mappedConnectionError(error));
-    });
-    client.once('close', () => {
-      if (!session.closed) closeDeploymentTerminal(session, 'SSH connection closed.');
-    });
-    client.once('ready', () => {
-      client.shell({ term: 'xterm-256color', cols: 100, rows: 30 }, (error, stream) => {
-        if (error) return finish(error);
-        shellReady = true;
-        session.stream = stream;
-        stream.on('data', chunk => {
-          touchDeploymentTerminal(session);
-          writeDeploymentTerminalOutput(session, chunk.toString('utf8'));
-        });
-        stream.stderr?.on('data', chunk => writeDeploymentTerminalOutput(session, chunk.toString('utf8')));
-        stream.on('error', streamError => closeDeploymentTerminal(session, mappedConnectionError(streamError)));
-        stream.once('close', code => {
-          closeDeploymentTerminal(session, Number.isInteger(code) ? `Remote shell closed (exit ${code}).` : 'Remote shell closed.');
-        });
-        sendDeploymentTerminalEvent(session, { type: 'status', text: 'Connected to the VPS shell.' });
-        touchDeploymentTerminal(session);
-        finish(null);
-      });
-    });
-    try {
-      client.connect({
-        host,
-        port: fields.port,
-        username: fields.username,
-        ...(fields.authType === 'password' ? { password: fields.secret } : { privateKey: fields.secret }),
-        readyTimeout: connectionTimeoutMs,
-        keepaliveInterval: 10_000,
-        keepaliveCountMax: 6,
-        hostVerifier: encodedKey => {
-          try {
-            const key = Buffer.isBuffer(encodedKey) ? encodedKey : Buffer.from(encodedKey, 'base64');
-            fingerprint = `SHA256:${createHash('sha256').update(key).digest('base64').replace(/=+$/, '')}`;
-            if (expectedFingerprint && fingerprint !== expectedFingerprint) {
-              hostKeyChanged = true;
-              return false;
-            }
-            return Boolean(expectedFingerprint);
-          } catch {
-            return false;
-          }
-        }
-      });
-    } catch (error) {
-      finish(error);
-    }
-  }));
-}
-
 function sendActionStep(action, name) {
   action.currentStep = name;
   sendDeploymentActionEvent(action, { type: 'step', step: name, startedAt: new Date().toISOString() });
@@ -919,98 +777,6 @@ function connectDeploymentActionSsh(fields, expectedFingerprint, action) {
       finish(error);
     }
   }));
-}
-
-export function attachDeploymentTerminalWebSockets(httpServer, { readSession, hasValidSession }) {
-  const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: false });
-  httpServer.on('upgrade', (req, socket, head) => {
-    let url;
-    try { url = new URL(req.url || '/', 'http://localhost'); }
-    catch { socket.destroy(); return; }
-    if (url.pathname !== '/ws/deployment-terminal') {
-      socket.destroy();
-      return;
-    }
-    const serverId = url.searchParams.get('serverId') || '';
-    const sessionId = url.searchParams.get('sessionId') || '';
-    Promise.resolve(hasValidSession(req)).then(valid => {
-      const session = deploymentTerminalSessions.get(sessionId);
-      const authSession = readSession(req);
-      if (!valid || !authSession || !session || session.serverId !== serverId
-          || session.ownerSessionId !== authSession.id || session.closed) {
-        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-        socket.destroy();
-        return;
-      }
-      if (session.ws?.readyState === WebSocket.OPEN) {
-        socket.write('HTTP/1.1 409 Conflict\r\nConnection: close\r\n\r\n');
-        socket.destroy();
-        return;
-      }
-      webSocketServer.handleUpgrade(req, socket, head, webSocket => {
-        webSocketServer.emit('connection', webSocket, req, session);
-      });
-    }).catch(() => {
-      if (!socket.destroyed) {
-        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-        socket.destroy();
-      }
-    });
-  });
-
-  webSocketServer.on('connection', (webSocket, _req, session) => {
-    session.ws = webSocket;
-    session.events.forEach(event => {
-      if (webSocket.readyState === WebSocket.OPEN) webSocket.send(JSON.stringify(event.payload));
-    });
-    webSocket.on('message', (raw, isBinary) => {
-      if (isBinary || session.closed || !session.stream || session.stream.destroyed) {
-        if (isBinary) webSocket.close(1003, 'Text terminal messages only.');
-        return;
-      }
-      const now = Date.now();
-      session.inputTimes = session.inputTimes.filter(time => now - time < 10_000);
-      if (session.inputTimes.length >= 1_000) {
-        webSocket.close(1008, 'Terminal input rate exceeded.');
-        closeDeploymentTerminal(session, 'Terminal closed because the input rate limit was reached.');
-        return;
-      }
-      let message;
-      try { message = JSON.parse(raw.toString('utf8')); }
-      catch { return webSocket.close(1003, 'Invalid terminal message.'); }
-      if (message.type === 'input' && typeof message.data === 'string'
-          && Buffer.byteLength(message.data, 'utf8') <= 8_000) {
-        try {
-          session.stream.write(message.data);
-          session.inputTimes.push(now);
-          touchDeploymentTerminal(session);
-        } catch {
-          closeDeploymentTerminal(session, 'Could not send input to the VPS shell.');
-        }
-      } else if (message.type === 'resize'
-          && Number.isInteger(message.cols) && message.cols >= 20 && message.cols <= 400
-          && Number.isInteger(message.rows) && message.rows >= 5 && message.rows <= 120) {
-        try {
-          session.stream.setWindow(message.rows, message.cols, 0, 0);
-          touchDeploymentTerminal(session);
-        } catch {}
-      } else {
-        webSocket.close(1008, 'Invalid terminal input.');
-      }
-    });
-    webSocket.on('close', () => {
-      if (session.ws === webSocket) {
-        session.ws = null;
-        if (!session.closed) closeDeploymentTerminal(session, 'Terminal connection closed.');
-      }
-    });
-    webSocket.on('error', () => {
-      if (!session.closed) closeDeploymentTerminal(session, 'Terminal connection failed.');
-    });
-  });
-
-  httpServer.on('close', () => webSocketServer.close());
-  return webSocketServer;
 }
 
 function runDeploymentCommand(action, project, command, step, { suppressOutput = false } = {}) {
@@ -1389,7 +1155,7 @@ async function executeDeploymentAction(action, store, project, server, credentia
       const logResult = await runDeploymentCommand(
         action,
         project,
-        `pm2 logs ${shellQuote(project.pm2Name)} --lines 100`,
+        `pm2 logs ${shellQuote(project.pm2Name)} --lines 100 --nostream`,
         'Reading project logs'
       );
       const lineCount = logResult.stdout.split(/\r?\n/).filter(Boolean).length
@@ -1475,203 +1241,6 @@ export function registerDeploymentServerRoutes(app, dependencies) {
 
   app.get('/api/deployment-servers', (_req, res) => {
     res.json(readStore().deploymentServers.map(publicServer));
-  });
-
-  app.post('/api/deployment-servers/:id/terminal', async (req, res) => {
-    const store = readStore();
-    const server = store.deploymentServers.find(item => item.id === req.params.id);
-    if (!server) return res.status(404).json({ error: 'Server not found.' });
-    const ownerSessionId = sessionIdFor(req, readSession);
-    if (!ownerSessionId) return res.status(401).json({ error: 'Sign in again before opening a VPS terminal.' });
-    const existingId = deploymentTerminalsByServer.get(server.id);
-    const existing = existingId && deploymentTerminalSessions.get(existingId);
-    if (existing && !existing.closed) {
-      if (existing.ownerSessionId !== ownerSessionId) return res.status(409).json({ error: 'This VPS already has an active terminal session.' });
-      return res.json({ sessionId: existing.id, reused: true });
-    }
-    if (!server.hostKeyFingerprint) {
-      return res.status(409).json({ error: 'Test this VPS connection first so its SSH host identity is trusted.' });
-    }
-    if (deploymentTerminalSessions.size >= maxDeploymentTerminalSessions) {
-      return res.status(429).json({ error: `Only ${maxDeploymentTerminalSessions} VPS terminal sessions can be open at once.` });
-    }
-    if (!checkTestRateLimit(ownerSessionId)) {
-      return res.status(429).json({ error: 'Too many SSH connections. Wait five minutes and try again.' });
-    }
-
-    const session = {
-      id: randomUUID(),
-      serverId: server.id,
-      ownerSessionId,
-      events: [],
-      nextEventId: 1,
-      subscribers: new Set(),
-      inputTimes: [],
-      closed: false,
-      client: null,
-      stream: null,
-      ws: null,
-      idleTimer: null
-    };
-    deploymentTerminalSessions.set(session.id, session);
-    deploymentTerminalsByServer.set(server.id, session.id);
-    sendDeploymentTerminalEvent(session, { type: 'status', text: `Connecting to ${server.username}@${server.host}:${server.port}…` });
-
-    let key;
-    try {
-      key = deriveServerKey(store, credentialsVaultPassword, deriveKey);
-      const secret = readServerSecret(server, key);
-      await connectDeploymentTerminal({ ...server, secret }, server.hostKeyFingerprint, session);
-      res.status(201).json({ sessionId: session.id });
-    } catch (error) {
-      const message = mappedConnectionError(error);
-      closeDeploymentTerminal(session, message);
-      res.status(error.code === 'ERR_HOST_KEY_CHANGED' ? 409 : 502).json({ error: message });
-    } finally {
-      if (key) key.fill(0);
-    }
-  });
-
-  app.get('/api/deployment-servers/:id/terminal/:sessionId/stream', (req, res) => {
-    const session = deploymentTerminalSessions.get(req.params.sessionId);
-    const ownerSessionId = sessionIdFor(req, readSession);
-    if (!session || session.serverId !== req.params.id || session.ownerSessionId !== ownerSessionId) {
-      return res.status(404).json({ error: 'Terminal session not found.' });
-    }
-    if (session.subscribers.size >= 3) return res.status(429).json({ error: 'Too many terminal viewers are connected.' });
-    const cursorValue = Number(req.get('Last-Event-ID') || req.query.since || 0);
-    const cursor = Number.isSafeInteger(cursorValue) && cursorValue > 0 ? cursorValue : 0;
-    res.status(200);
-    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Accel-Buffering', 'no');
-    res.flushHeaders?.();
-    res.write('retry: 30000\n\n');
-    const writeEvent = event => {
-      if (!res.writableEnded) res.write(`id: ${event.id}\ndata: ${JSON.stringify(event.payload)}\n\n`);
-    };
-    session.events.filter(event => event.id > cursor).forEach(writeEvent);
-    if (session.closed) return res.end();
-    session.subscribers.add(res);
-    const heartbeat = setInterval(() => {
-      if (!res.writableEnded) res.write(': keep-alive\n\n');
-    }, 15_000);
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      session.subscribers.delete(res);
-    });
-  });
-
-  app.post('/api/deployment-servers/:id/terminal/:sessionId/input', (req, res) => {
-    const session = deploymentTerminalSessions.get(req.params.sessionId);
-    const ownerSessionId = sessionIdFor(req, readSession);
-    if (!session || session.serverId !== req.params.id || session.ownerSessionId !== ownerSessionId) {
-      return res.status(404).json({ error: 'Terminal session not found.' });
-    }
-    if (session.closed || !session.stream || session.stream.destroyed) {
-      return res.status(409).json({ error: 'The remote terminal is no longer connected.' });
-    }
-    const now = Date.now();
-    session.inputTimes = session.inputTimes.filter(time => now - time < 10_000);
-    if (session.inputTimes.length >= 30) {
-      return res.status(429).json({ error: 'Terminal input is arriving too quickly. Wait a few seconds and try again.' });
-    }
-    const text = req.body?.text;
-    if (typeof text !== 'string' || text.length > 2_000 || /[\u0000\r\n]/.test(text)) {
-      return res.status(400).json({ error: 'Send one line of terminal input, up to 2,000 characters.' });
-    }
-    try {
-      session.stream.write(`${text}\r`);
-      session.inputTimes.push(now);
-      touchDeploymentTerminal(session);
-      res.json({ sent: true });
-    } catch {
-      res.status(502).json({ error: 'Could not send input to the remote terminal.' });
-    }
-  });
-
-  app.post('/api/deployment-servers/:id/terminal/:sessionId/interrupt', (req, res) => {
-    const session = deploymentTerminalSessions.get(req.params.sessionId);
-    const ownerSessionId = sessionIdFor(req, readSession);
-    if (!session || session.serverId !== req.params.id || session.ownerSessionId !== ownerSessionId) {
-      return res.status(404).json({ error: 'Terminal session not found.' });
-    }
-    if (session.closed || !session.stream || session.stream.destroyed) {
-      return res.status(409).json({ error: 'The remote terminal is no longer connected.' });
-    }
-    try {
-      session.stream.write('\u0003');
-      touchDeploymentTerminal(session);
-      res.json({ sent: true });
-    } catch {
-      res.status(502).json({ error: 'Could not interrupt the remote command.' });
-    }
-  });
-
-  app.post('/api/deployment-servers/:id/terminal/:sessionId/close', (req, res) => {
-    const session = deploymentTerminalSessions.get(req.params.sessionId);
-    const ownerSessionId = sessionIdFor(req, readSession);
-    if (!session || session.serverId !== req.params.id || session.ownerSessionId !== ownerSessionId) {
-      return res.status(404).json({ error: 'Terminal session not found.' });
-    }
-    closeDeploymentTerminal(session, 'Manual terminal disconnected.');
-    res.json({ closed: true });
-  });
-
-  app.post('/api/deployment-projects/:id/terminal-command', async (req, res) => {
-    const store = readStore();
-    const project = store.deploymentProjects.find(item => item.id === req.params.id);
-    if (!project) return res.status(404).json({ error: 'Project not found.' });
-    const ownerSessionId = sessionIdFor(req, readSession);
-    const terminal = deploymentTerminalSessions.get(req.body?.terminalSessionId);
-    if (!terminal || terminal.closed || terminal.serverId !== project.serverId
-        || terminal.ownerSessionId !== ownerSessionId || !terminal.ws
-        || terminal.ws.readyState !== WebSocket.OPEN || !terminal.stream || terminal.stream.destroyed) {
-      return res.status(409).json({ error: 'Open the VPS terminal for this project before running its shortcut.' });
-    }
-    const actionName = req.body?.action;
-    if (!['logs', 'restart', 'resume', 'stop'].includes(actionName)) {
-      return res.status(400).json({ error: 'Unsupported terminal shortcut.' });
-    }
-    if (activeDeploymentActions.has(project.id)) {
-      return res.status(409).json({ error: 'Wait for the current deployment action to finish before running a terminal shortcut.' });
-    }
-    const server = store.deploymentServers.find(item => item.id === project.serverId);
-    if (!server) return res.status(404).json({ error: 'Project VPS not found.' });
-    if (actionName !== 'logs') {
-      const projectPath = project.folderPath.replace(/\/+$/, '');
-      const processPath = String(process.env.pm_exec_path || process.argv[1] || '');
-      const processCwd = String(process.env.pm_cwd || process.cwd()).replace(/\/+$/, '');
-      const pm2Managed = /^\d+$/.test(String(process.env.pm_id || '')) || Boolean(process.env.pm_exec_path);
-      const localAppCouldBeOnTarget = pm2Managed || processCwd === projectPath || processPath.startsWith(`${projectPath}/`);
-      if (localAppCouldBeOnTarget) {
-        try {
-          const status = await queryProjectServerStatus(server, [project], store, credentialsVaultPassword, deriveKey);
-          if (status.error) return res.status(503).json({ error: `Could not verify the PM2 process before running this shortcut: ${status.error}` });
-          const target = status.projects.find(item => item.projectId === project.id);
-          if (target?.pid === process.pid) {
-            if (actionName === 'stop') {
-              return res.status(409).json({ error: 'Safety stop: this project is serving the Deployment Manager. Stopping it would take this control panel offline.' });
-            }
-            return res.json({ accepted: false, fallbackAction: true });
-          }
-        } catch (error) {
-          return res.status(503).json({ error: mappedConnectionError(error) });
-        }
-      }
-    }
-    const quotedName = shellQuote(project.pm2Name);
-    const command = actionName === 'logs' ? `pm2 logs ${quotedName} --lines 100`
-      : actionName === 'stop' ? `pm2 stop ${quotedName} && pm2 save`
-        : `pm2 restart ${quotedName} && pm2 save`;
-    try {
-      terminal.stream.write(`${command}\r`);
-      touchDeploymentTerminal(terminal);
-      res.json({ accepted: true, command, action: actionName });
-    } catch {
-      res.status(502).json({ error: 'Could not send the log command to the VPS terminal.' });
-    }
   });
 
   app.post('/api/deployment-servers/test-connection', async (req, res) => {
@@ -1826,10 +1395,6 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     if (changedHost || fields.username !== server.username || fields.authType !== server.authType || fields.secret) {
       updated.lastTest = trustedTest?.lastTest || null;
     }
-    const terminalSessionId = deploymentTerminalsByServer.get(server.id);
-    if (terminalSessionId) {
-      closeDeploymentTerminal(deploymentTerminalSessions.get(terminalSessionId), 'Terminal closed because the VPS connection settings changed.');
-    }
     store.deploymentServers[store.deploymentServers.indexOf(server)] = updated;
     await save(store);
     res.json(publicServer(updated));
@@ -1867,10 +1432,6 @@ export function registerDeploymentServerRoutes(app, dependencies) {
     if (index < 0) return res.status(404).json({ error: 'Server not found.' });
     if (store.deploymentProjects.some(project => project.serverId === req.params.id)) {
       return res.status(409).json({ error: 'Move or delete this server’s projects before deleting the server.' });
-    }
-    const terminalSessionId = deploymentTerminalsByServer.get(req.params.id);
-    if (terminalSessionId) {
-      closeDeploymentTerminal(deploymentTerminalSessions.get(terminalSessionId), 'Terminal closed because the VPS was deleted.');
     }
     const [server] = store.deploymentServers.splice(index, 1);
     store.recordDeletionLog.unshift({

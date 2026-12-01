@@ -10,8 +10,6 @@ import multer from 'multer';
 import dotenv from 'dotenv';
 import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
 import {
-  attachDeploymentTerminalWebSockets,
-  closeDeploymentTerminalsForSession,
   registerDeploymentServerRoutes,
   validDeploymentProjectRecord,
   validDeploymentServerRecord
@@ -1027,7 +1025,6 @@ app.post('/api/auth/logout', async (req, res) => {
       process.stderr.write('Authentication session could not be revoked.\n');
       return res.status(503).json({ error: 'Sign-out is temporarily unavailable. Try again shortly.' });
     }
-    closeDeploymentTerminalsForSession(session.id);
     activeSessions.delete(session.id);
     for (const [token, unlocked] of credentialsVaultUnlocks) {
       if (unlocked.sessionId === session.id) clearCredentialsVaultUnlock(token);
@@ -1844,11 +1841,10 @@ async function startServer() {
   }
   const reminderScheduler = setInterval(() => { dispatchTimedReminders(); }, 15_000);
   reminderScheduler.unref();
-  const httpServer = app.listen(port, '0.0.0.0', () => {
+  app.listen(port, '0.0.0.0', () => {
     process.stdout.write(`Airavata Management Software listening on port ${port}\n`);
     dispatchTimedReminders();
   });
-  attachDeploymentTerminalWebSockets(httpServer, { readSession, hasValidSession });
 }
 
 startServer().catch(async error => {

@@ -9,7 +9,6 @@
 <meta property="og:description" content="Manage finance, clients, invoices, documents, and reminders in one workspace.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/terminal-client.css">
 <style>
 :root{--bg:#f4f7fb;--panel:#fff;--ink:#182230;--muted:#66758a;--line:#e1e7ef;--green:#16834a;--green-bg:#e9f7ef;--red:#d52b1e;--red-bg:#fff0ee;--blue:#1469c9;--blue-bg:#edf5ff;--yellow:#b77900;--yellow-bg:#fff6d8;--brand-red:#ed2d18;--brand-yellow:#f7cc00;--brand-green:#36b84a;--brand-blue:#137ff0;--side:#fff}
 *{box-sizing:border-box}
@@ -475,22 +474,12 @@ td.note{color:#344256}
 .deployment-action-buttons button{flex:1;min-width:130px}
 .deployment-action-log{border:1px solid var(--line);border-radius:10px;background:#f8fafc;padding:11px;min-height:95px}
 .deployment-action-log h3{margin:0 0 7px;font-size:13px}
-.deployment-terminal-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.deployment-xterm-host{width:100%;height:min(52vh,440px);min-height:320px;overflow:hidden;border:1px solid #263244;border-radius:8px;background:#0b1220;padding:8px}
-.deployment-xterm-host .xterm{height:100%}
-.deployment-xterm-host .xterm-viewport{overflow-y:auto!important}
-.deployment-terminal-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-.deployment-terminal-toolbar .deployment-terminal-status{margin-right:auto}
-.deployment-terminal-screen{height:260px;max-height:40vh;overflow:auto;margin:9px 0;padding:12px;border:1px solid #263244;border-radius:8px;background:#0b1220;color:#d9e4f2;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
-.deployment-terminal-form{display:flex;gap:7px;align-items:center}
-.deployment-terminal-form input{min-width:0;flex:1;font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
-.deployment-terminal-actions{display:flex;gap:7px;flex-wrap:wrap}
-.deployment-terminal-status{font-size:11px;color:var(--muted)}
-.deployment-terminal-warning{margin:7px 0;color:#7b4b13;font-size:11px;line-height:1.5}
+ .deployment-activity-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .deployment-action-output{min-height:180px;max-height:420px;overflow:auto;margin:10px 0 0;padding:12px;border:1px solid #263244;border-radius:8px;background:#111827;color:#e5e7eb;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+ .deployment-activity-status{font-size:11px;color:var(--muted)}
 .deployment-action-progress{display:flex;align-items:center;gap:8px;color:#344256;font-size:12px}
 .deployment-action-progress.running:before{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:#1671c5;box-shadow:0 0 0 4px #d9eaff;animation:deploymentPulse 1.2s infinite}
 .deployment-action-timer{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
-.deployment-action-output{max-height:300px;overflow:auto;margin:10px 0 0;padding:10px;border-radius:7px;background:#111827;color:#e5e7eb;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
 .deployment-action-result{margin:9px 0 0;padding:9px;border-radius:7px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .deployment-action-result.success{background:var(--green-bg);color:#17663c}
 .deployment-action-result.failure{background:var(--red-bg);color:#9e211a}
@@ -1011,7 +1000,6 @@ td.note{color:#344256}
   <h2>History</h2>
   <div class="card list"></div>
 </template>
-<script src="/terminal-client.js"></script>
 <script>
 (function(){
 "use strict";
@@ -1020,7 +1008,7 @@ var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEdi
 var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
 var deploymentServers=[],deploymentProjects=[],deploymentProjectStatuses={},deploymentServerStatus={},selectedDeploymentProjectId=null,expandedDeploymentServerId=null;
-var deploymentActionStates={},activeDeploymentActionsByProject={},deploymentActionSources={},deploymentTerminalViews={};
+var deploymentActionStates={},activeDeploymentActionsByProject={},deploymentActionSources={},deploymentActivityLogs={};
 var editingDeploymentServerId=null,editingDeploymentProjectId=null,deploymentTestToken="",loadingDeploymentServers=false,loadingDeploymentProjects=false,deploymentProjectsLoadPromise=null;
 var credentialListState={search:"",sort:"label"};
 var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
@@ -2489,56 +2477,44 @@ function formatDeploymentActionDuration(milliseconds){
   var seconds=Math.max(0,Math.floor(milliseconds/1000)),minutes=Math.floor(seconds/60);
   return String(minutes).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
 }
-function deploymentTerminalView(serverId){
-  if(!deploymentTerminalViews[serverId])deploymentTerminalViews[serverId]={sessionId:null,status:"closed",text:"",actionId:null,widget:null,host:null,socketReady:null,closing:false};
-  return deploymentTerminalViews[serverId];
-}
-function updateDeploymentTerminalOutput(serverId){
-  var view=deploymentTerminalView(serverId);
-  if(view.widget)view.widget.fit();
-}
-function appendDeploymentTerminalText(serverId,text){
-  if(!serverId||!text)return;
-  var view=deploymentTerminalView(serverId);
-  var value=String(text);
-  view.text=(view.text||"")+value;
-  if(view.text.length>120000)view.text=view.text.slice(-120000);
-  if(view.widget)view.widget.terminal.write(value);
-}
-function captureDeploymentTerminalText(view){
-  if(!view||!view.widget)return;
-  try{
-    var buffer=view.widget.terminal.buffer.active,lines=[];
-    for(var index=0;index<buffer.length;index++){
-      var line=buffer.getLine(index);if(line)lines.push(line.translateToString(true));
-    }
-    view.text=lines.join("\r\n").slice(-120000);
-  }catch(_){}
+function deploymentActivityLog(serverId){
+  if(!deploymentActivityLogs[serverId])deploymentActivityLogs[serverId]="";
+  return deploymentActivityLogs[serverId];
 }
 function deploymentActionTranscript(action){
-  return (action.events||[]).map(function(event){
-    if(event.type==="started")return"\n--- "+deploymentActionVerb(event.action)+" started ---\n";
-    if(event.type==="step")return"\n["+event.step+"]\n";
+  var events=Array.isArray(action&&action.events)?action.events:[];
+  var transcript=events.map(function(event){
+    if(event.type==="started")return"\n=== "+deploymentActionVerb(event.action)+" started · "+deploymentTime(event.startedAt)+" ===\n";
+    if(event.type==="step")return"\n["+String(event.step||"Action step").toUpperCase()+"]\n";
     if(event.type==="command")return"$ "+(event.text||"")+"\n";
-    if(event.type==="output")return(event.text||"")+"\n";
+    if(event.type==="output")return(event.stream==="stderr"?"[stderr]\n":"")+(event.text||"")+"\n";
     if(event.type==="notice")return"\n[notice] "+(event.text||"")+"\n";
-    if(event.type==="finished")return"\n["+String(event.status||"finished")+"] "+(event.message||"")+"\n";
+    if(event.type==="finished"){
+      var detail="\n["+String(event.status||"finished").toUpperCase()+"] "+(event.message||"Action finished.")+"\n";
+      if(event.failedStep)detail+="Failed step: "+event.failedStep+"\n";
+      if(event.rollbackSucceeded===true)detail+="Rollback: previous version restored.\n";
+      if(event.rollbackSucceeded===false)detail+="Rollback: failed; inspect the output above.\n";
+      return detail;
+    }
     return"";
   }).join("");
+  if(!transcript&&action&&Array.isArray(action.lastLines)&&action.lastLines.length)transcript=action.lastLines.join("\n");
+  return transcript;
 }
-function hydrateDeploymentTerminalAction(action){
-  if(!action||!action.actionId)return;
-  var project=deploymentProjects.find(function(item){return item.id===action.projectId});
-  var serverId=action.serverId||(project&&project.serverId);
-  if(!serverId)return;
-  var view=deploymentTerminalView(serverId);
-  if(view.actionId===action.actionId)return;
-  view.actionId=action.actionId;
-  var transcript=deploymentActionTranscript(action);
-  if(transcript){
-    appendDeploymentTerminalText(serverId,(view.text?"\n--- Recent project action output ---\n":"")+transcript);
-  }
-  updateDeploymentTerminalOutput(serverId);
+function updateDeploymentActivityOutput(serverId){
+  var screen=$("deployment-activity-output-"+serverId);
+  if(!screen)return;
+  var text=deploymentActivityLog(serverId);
+  var project=deploymentProjects.find(function(item){return item.id===selectedDeploymentProjectId&&item.serverId===serverId});
+  var action=project&&deploymentActionStates[project.id];
+  var actionText=action?deploymentActionTranscript(action):"";
+  screen.textContent=([text.trimEnd(),actionText.trim()].filter(Boolean).join("\n\n").slice(-120000))||"No deployment activity has been recorded for this server yet.";
+  screen.scrollTop=screen.scrollHeight;
+}
+function appendDeploymentActivityText(serverId,text){
+  if(!serverId||!text)return;
+  deploymentActivityLogs[serverId]=(deploymentActivityLog(serverId)+String(text)).slice(-120000);
+  updateDeploymentActivityOutput(serverId);
 }
 function deploymentActionVerb(actionName){
   return({update:"Update",restart:"Restart",stop:"Stop",resume:"Resume",logs:"Logs"})[actionName]||"Project action";
@@ -2558,7 +2534,7 @@ function renderDeploymentProjectActions(project){
   restart.title="Restart this PM2 process and save the PM2 process list.";
   resume.title="Start the stopped PM2 process, save the PM2 process list, and verify it stays online.";
   stop.title="Stop this PM2 process. It will be unavailable until resumed.";
-  logs.title="Show the latest 100 lines and continue streaming new PM2 output.";
+   logs.title="Show the latest 100 PM2 log lines and report the result.";
   update.disabled=restart.disabled=resume.disabled=stop.disabled=logs.disabled=Boolean(active);
   if(current&&current.status==="online")resume.disabled=true;
   if(current&&current.status==="stopped")stop.disabled=true;
@@ -2570,119 +2546,35 @@ function renderDeploymentProjectActions(project){
   buttons.append(update,restart,resume,stop,logs);section.appendChild(buttons);
   section.appendChild(el("p","deployment-action-note","Update discards tracked local changes. Automatic rollback can restore a commit, but cannot recover uncommitted files."));
   section.appendChild(el("p","deployment-action-note","Stopping the Deployment Manager itself is blocked so this control panel stays available."));
-  section.appendChild(el("p","deployment-action-note","Restart, resume, stop, and project logs shortcuts are entered in the VPS terminal. Press Ctrl+C there to stop a log stream."));
+   section.appendChild(el("p","deployment-action-note","Each action records its command output, final status, and any failed step below."));
   return section;
 }
-function mountDeploymentXterm(serverId,host){
-  var view=deploymentTerminalView(serverId);
-  if(view.widget)return view.socketReady||Promise.resolve(view);
-  if(!window.createDeploymentXterm)return Promise.reject(new Error("Terminal assets are not built. Run the money-tracker build command first."));
-  view.host=host;view.status="connecting";host.textContent="";
-  view.socketReady=new Promise(function(resolve,reject){
-    var settled=false;
-    var socketUrl=(location.protocol==="https:"?"wss:":"ws:")+"//"+location.host
-      +"/ws/deployment-terminal?serverId="+encodeURIComponent(serverId)+"&sessionId="+encodeURIComponent(view.sessionId);
-    view.widget=window.createDeploymentXterm(host,socketUrl,{
-      open:function(){
-        view.status="connected";view.closing=false;
-        if(!settled){settled=true;resolve(view)}
-        renderDeploymentServers();
-      },
-      close:function(reason){
-        if(view.status==="closed"&&!view.widget)return;
-        captureDeploymentTerminalText(view);
-        if(reason&&reason!=="Terminal connection closed.")appendDeploymentTerminalText(serverId,"\r\n["+reason+"]\r\n");
-        var oldWidget=view.widget;
-        view.status="closed";view.sessionId=null;view.ws=null;view.widget=null;view.socketReady=null;view.closing=false;
-        if(oldWidget)oldWidget.dispose();
-        renderDeploymentServers();
-      },
-      error:function(message){
-        view.status="failed";
-        if(!settled){settled=true;reject(new Error(message||"The terminal connection failed."))}
-        deploymentMessage(message||"The terminal connection failed.",true);
-      }
-    });
-    view.ws=view.widget.socket;
-    if(view.text)view.widget.terminal.write(view.text);
-  });
-  return view.socketReady;
-}
-function openDeploymentTerminal(serverId){
-  var view=deploymentTerminalView(serverId);
-  if(view.widget&&view.status==="connected")return Promise.resolve(view);
-  if(view.sessionId&&view.socketReady)return view.socketReady;
-  var selectedProject=deploymentProjects.find(function(project){return project.id===selectedDeploymentProjectId});
-  if(!selectedProject||selectedProject.serverId!==serverId)selectedDeploymentProjectId=null;
-  expandedDeploymentServerId=serverId;view.status="connecting";view.closing=false;
-  appendDeploymentTerminalText(serverId,"\r\n--- Connecting to saved VPS ---\r\n");
-  renderDeploymentServers();
-  return deploymentRequest("/api/deployment-servers/"+encodeURIComponent(serverId)+"/terminal",{
-    method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
-  },"Could not open the VPS terminal.")
-    .then(function(data){
-      view.sessionId=data.sessionId;view.status="connecting";
-      renderDeploymentServers();
-      return view.socketReady||Promise.reject(new Error("The terminal widget did not start."));
-    })
-    .catch(function(error){
-      if(view.widget){captureDeploymentTerminalText(view);view.closing=true;view.widget.dispose();view.widget=null}
-      view.status="closed";view.sessionId=null;view.socketReady=null;
-      appendDeploymentTerminalText(serverId,"\r\n[terminal error] "+(error.message||"Could not connect.")+"\r\n");
-      renderDeploymentServers();deploymentMessage(error.message||"Could not open the VPS terminal.",true);
-      throw error;
-    });
-}
 function startDeploymentProjectActionApi(project,actionName){
+  appendDeploymentActivityText(project.serverId,"\n--- "+deploymentActionVerb(actionName)+" requested for "+project.pm2Name+" ---\n");
   return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(project.id)+"/actions",{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:actionName})
   },"Could not start the project action.")
-    .then(function(){return loadDeploymentActionState(project.id,true)});
-}
-function sendDeploymentTerminalShortcut(project,actionName){
-  return openDeploymentTerminal(project.serverId).then(function(view){
-    return deploymentRequest("/api/deployment-projects/"+encodeURIComponent(project.id)+"/terminal-command",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({action:actionName,terminalSessionId:view.sessionId})
-    },"Could not start PM2 logs in the terminal.");
-  }).then(function(data){
-    if(data.fallbackAction)return startDeploymentProjectActionApi(project,actionName);
-    if(actionName==="logs")deploymentMessage("Streaming PM2 logs in the VPS terminal. Press Ctrl+C in the terminal to stop.",false);
-    else{
-      deploymentMessage("PM2 "+actionName+" command was entered in the VPS terminal.",false);
-      setTimeout(function(){
-        requestDeploymentProjectStatus(project.serverId).catch(function(error){deploymentMessage(error.message||"PM2 status could not be refreshed after the terminal command.",true)});
-      },2_000);
-    }
-  })
-    .catch(function(error){deploymentMessage(error.message||"Could not send the PM2 shortcut to the VPS terminal.",true)});
-}
-function closeDeploymentTerminalFromUi(serverId){
-  var view=deploymentTerminalView(serverId);if(!view.sessionId)return;
-  var sessionId=view.sessionId;view.status="closing";view.closing=true;renderDeploymentServers();
-  deploymentRequest("/api/deployment-servers/"+encodeURIComponent(serverId)+"/terminal/"+encodeURIComponent(sessionId)+"/close",{
-    method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
-  },"Could not close the terminal.")
-    .then(function(){
-      if(view.widget)view.widget.dispose();
-      view.sessionId=null;view.status="closed";view.widget=null;view.ws=null;view.socketReady=null;view.closing=false;
-      renderDeploymentServers();
+    .catch(function(error){
+      var message=error.message||"Could not start the project action.";
+      appendDeploymentActivityText(project.serverId,"\n[FAILED TO START] "+message+"\n");
+      deploymentMessage(message,true);
+      throw error;
     })
-    .catch(function(error){deploymentMessage(error.message||"Could not close the terminal.",true)});
+    .then(function(){return loadDeploymentActionState(project.id,true)});
 }
 function renderDeploymentActionLog(project,server){
   var serverId=(server&&server.id)||(project&&project.serverId);
   if(!serverId)return el("section","deployment-action-log");
-  var panel=el("section","deployment-action-log"),view=deploymentTerminalView(serverId);
+  var panel=el("section","deployment-action-log");
   var action=project&&deploymentActionStates[project.id],active=project&&activeDeploymentActionsByProject[project.id];
-  var heading=el("div","deployment-terminal-header");
-  heading.appendChild(el("h3","","VPS Terminal"));
-  heading.appendChild(el("span","deployment-terminal-status",view.status==="connected"?"Connected":view.status==="connecting"?"Connecting…":view.status==="failed"?"Connection failed":"Disconnected"));
+  var heading=el("div","deployment-activity-header");
+  heading.appendChild(el("h3","",project?"Action output":"Server activity"));
+  heading.appendChild(el("span","deployment-activity-status",action?String(action.status||"idle").replace(/_/g," "):"Text log"));
   panel.appendChild(heading);
   if(action){
     var running=action.status==="running",currentStep=action.currentStep||"Connecting to VPS";
     var progress=el("div","deployment-action-progress"+(running?" running":""));
-    progress.appendChild(el("span","",running?currentStep:(action.status==="success"?"Action finished":action.status==="cancelled"?"Action cancelled":"Action finished")));
+    progress.appendChild(el("span","",running?currentStep:(action.status==="success"?"Completed successfully":action.status==="cancelled"?"Action cancelled":"Action failed")));
     var duration=running?Date.now()-Date.parse(action.startedAt):(action.durationMs||0);
     progress.appendChild(el("span","deployment-action-timer",formatDeploymentActionDuration(duration)));panel.appendChild(progress);
     if(!running&&action.message){
@@ -2699,37 +2591,13 @@ function renderDeploymentActionLog(project,server){
       panel.appendChild(cancel);
     }
   }
-  if(view.host)view.host.remove();
-  var host=view.host||el("div","deployment-xterm-host");
-  view.host=host;host.id="deployment-xterm-host-"+serverId;host.setAttribute("aria-label","Interactive VPS terminal");
-  if(!view.widget)host.textContent=view.text||"Open the terminal to connect. Click inside it to type commands.";
-  panel.appendChild(host);
-  if(view.sessionId&&!view.widget)mountDeploymentXterm(serverId,host).catch(function(){});
-  if(view.widget)try{view.widget.terminal.options.disableStdin=Boolean(active&&active.status==="running")}catch(_){}
-  var controls=el("div","deployment-terminal-toolbar");
-  controls.appendChild(el("span","deployment-terminal-status",view.status==="connected"?"Click inside the terminal and type normally.":"Manual shell runs as "+((server&&server.username)||"the saved SSH user")+"."));
-  if(view.sessionId&&view.status!=="closed"){
-    var interrupt=el("button","page-button","Ctrl+C"),disconnect=el("button","page-button del","Disconnect");
-    interrupt.type=disconnect.type="button";
-    interrupt.addEventListener("click",function(){
-      if(view.ws&&view.ws.readyState===WebSocket.OPEN)view.ws.send(JSON.stringify({type:"input",data:"\u0003"}));
-      if(view.widget)view.widget.focus();
-    });
-    disconnect.addEventListener("click",function(){closeDeploymentTerminalFromUi(serverId)});
-    controls.append(interrupt,disconnect);
-  }else{
-    var open=el("button","btn",view.status==="connecting"?"Connecting…":"Open manual terminal");
-    open.type="button";open.disabled=view.status==="connecting"||!server||!server.hostKeyFingerprint;
-    open.addEventListener("click",function(){
-      if(!server)return;
-      openDialog("Open a VPS shell?", "This opens a full interactive SSH terminal using the saved VPS credentials. Commands can change or delete server data.", "Open terminal", function(){return openDeploymentTerminal(serverId)}, true);
-    });
-    controls.appendChild(open);
-    if(server&&!server.hostKeyFingerprint)controls.appendChild(el("span","deployment-action-note","Test this VPS connection first to verify its SSH host key."));
-  }
-  panel.appendChild(controls);
-  panel.appendChild(el("p","deployment-terminal-warning","Click inside and use this like a normal SSH terminal. Project shortcuts type and run commands in this same session."));
-  if(active&&active.status==="running")panel.appendChild(el("p","deployment-action-note","Project action output is streaming here. The action continues if you leave this page."));
+  var output=el("pre","deployment-action-output");
+  output.id="deployment-activity-output-"+serverId;
+  output.setAttribute("role","log");output.setAttribute("aria-live","polite");
+  output.textContent="No deployment activity has been recorded for this server yet.";
+  panel.appendChild(output);
+  if(active&&active.status==="running")panel.appendChild(el("p","deployment-action-note","Command output updates here while the action runs."));
+  updateDeploymentActivityOutput(serverId);
   return panel;
 }
 function renderDeploymentProjectDetails(){
@@ -2919,24 +2787,24 @@ function refreshDeploymentProjectStatus(serverId,button){
   var selectedProject=deploymentProjects.find(function(project){return project.id===selectedDeploymentProjectId});
   if(!selectedProject||selectedProject.serverId!==serverId)selectedDeploymentProjectId=null;
   expandedDeploymentServerId=serverId;
-  appendDeploymentTerminalText(serverId,"\n$ pm2 jlist\n");
+  appendDeploymentActivityText(serverId,"\n$ pm2 jlist\n");
   renderDeploymentProjectDetails();
   return requestDeploymentProjectStatus(serverId)
     .then(function(data){
       var group=(data||[])[0],server=deploymentServers.find(function(item){return item.id===serverId});
       if(group&&group.error){
-        appendDeploymentTerminalText(serverId,"PM2 status error: "+group.error+"\n");
+        appendDeploymentActivityText(serverId,"PM2 status error: "+group.error+"\n");
         deploymentMessage("PM2 status could not be refreshed for "+(server?server.name:"server")+": "+group.error,true);
       }else{
         var summaries=(group&&group.projects||[]).map(function(item){
           var project=deploymentProjects.find(function(candidate){return candidate.id===item.projectId});
           return (project?project.pm2Name:item.projectId)+": "+item.status+(item.pid?" · PID "+item.pid:"");
         });
-        appendDeploymentTerminalText(serverId,(summaries.length?summaries.join("\n"):"No configured PM2 projects.")+"\n");
+        appendDeploymentActivityText(serverId,(summaries.length?summaries.join("\n"):"No configured PM2 projects.")+"\n");
         deploymentMessage("PM2 status refreshed for "+(server?server.name:"server")+".",false);
       }
     })
-    .catch(function(error){appendDeploymentTerminalText(serverId,"PM2 status error: "+(error.message||"Could not refresh status.")+"\n");deploymentMessage(error.message||"Could not refresh PM2 status.",true)})
+    .catch(function(error){appendDeploymentActivityText(serverId,"PM2 status error: "+(error.message||"Could not refresh status.")+"\n");deploymentMessage(error.message||"Could not refresh PM2 status.",true)})
     .finally(function(){button.disabled=false;button.textContent=original;renderDeploymentServers()});
 }
 function connectDeploymentActionStream(action){
@@ -3027,7 +2895,6 @@ function loadDeploymentActionState(projectId,subscribe){
         action.events=Array.isArray(action.events)?action.events:[];
         action.lastEventId=action.events.reduce(function(max,event){return Math.max(max,Number(event.id)||0)},0);
         deploymentActionStates[projectId]=action;
-        hydrateDeploymentTerminalAction(action);
         if(action.status==="running")activeDeploymentActionsByProject[projectId]=action;
         else{
           delete activeDeploymentActionsByProject[projectId];
@@ -3089,14 +2956,7 @@ function applyDeploymentActionEvent(projectId,actionId,event){
       recoverSelfRestartAction(action);
     }
   }
-  if(action.serverId){
-    var terminalView=deploymentTerminalView(action.serverId);
-    if(terminalView.actionId!==actionId){
-      if(terminalView.text)appendDeploymentTerminalText(action.serverId,"\r\n--- "+deploymentActionVerb(action.action)+" action ---\r\n");
-      terminalView.actionId=actionId;
-    }
-    appendDeploymentTerminalText(action.serverId,deploymentActionTranscript({events:[event]}));
-  }
+  if(action.serverId)updateDeploymentActivityOutput(action.serverId);
   activeDeploymentActionsByProject[projectId]=action.status==="running"?action:undefined;
   if(action.status!=="running")delete activeDeploymentActionsByProject[projectId];
   if(event.type==="command"||event.type==="output")return;
@@ -3107,25 +2967,15 @@ function applyDeploymentActionEvent(projectId,actionId,event){
   }
 }
 function confirmDeploymentAction(project,actionName){
-  var isUpdate=actionName==="update";
   var details={
     update:{title:"Update project?",message:"This resets the project folder to origin/"+project.gitBranch+", installs dependencies, builds, restarts PM2, and checks health. Any tracked local changes will be discarded. Automatic rollback restores the saved commit, not uncommitted files. Continue?",label:"Update project",danger:true},
-    restart:{title:"Restart project?",message:"This enters pm2 restart “"+project.pm2Name+"” && pm2 save in the VPS terminal, then refreshes PM2 status. Continue?",label:"Restart project"},
-    resume:{title:"Resume project?",message:"This enters pm2 restart “"+project.pm2Name+"” && pm2 save in the VPS terminal, then refreshes PM2 status. Continue?",label:"Resume project"},
-    stop:{title:"Stop project?",message:"This enters pm2 stop “"+project.pm2Name+"” && pm2 save in the VPS terminal. The project will be unavailable until resumed. Stopping the Deployment Manager itself is blocked. Continue?",label:"Stop project",danger:true}
+    restart:{title:"Restart project?",message:"This restarts the PM2 process “"+project.pm2Name+"”, saves the process list, and verifies it stays online. Continue?",label:"Restart project"},
+    resume:{title:"Resume project?",message:"This restarts the stopped PM2 process “"+project.pm2Name+"”, saves the process list, and verifies it stays online. Continue?",label:"Resume project"},
+    stop:{title:"Stop project?",message:"This stops “"+project.pm2Name+"” and saves the PM2 process list. The project will be unavailable until resumed. Stopping the Deployment Manager itself is blocked. Continue?",label:"Stop project",danger:true}
   }[actionName];
-  var start=function(){
-    return openDeploymentTerminal(project.serverId)
-      .then(function(){
-        if(actionName==="update")return startDeploymentProjectActionApi(project,actionName);
-        return sendDeploymentTerminalShortcut(project,actionName);
-      });
-  };
+  var start=function(){return startDeploymentProjectActionApi(project,actionName)};
   if(actionName==="logs"){
-    var view=deploymentTerminalView(project.serverId);
-    var runLogs=function(){return sendDeploymentTerminalShortcut(project,"logs")};
-    if(view.widget&&view.status==="connected")runLogs().catch(function(error){deploymentMessage(error.message||"Could not start PM2 logs.",true)});
-    else openDialog("Open terminal and stream logs?", "This connects to the saved VPS and runs pm2 logs in the interactive terminal. Press Ctrl+C to stop the stream.", "Open and show logs", runLogs, false);
+    start().catch(function(){});
     return;
   }
   if(!details)return;
@@ -3221,18 +3071,18 @@ function testDeploymentFormConnection(){
   if(editingDeploymentServerId)payload.serverId=editingDeploymentServerId;
   if(savedServer){
     expandedDeploymentServerId=savedServer.id;selectedDeploymentProjectId=null;
-    appendDeploymentTerminalText(savedServer.id,"\n$ ssh -p "+savedServer.port+" "+savedServer.username+"@"+savedServer.host+" [connection test]\n");
+    appendDeploymentActivityText(savedServer.id,"\n$ ssh -p "+savedServer.port+" "+savedServer.username+"@"+savedServer.host+" [connection test]\n");
     renderDeploymentProjectDetails();
   }
   button.disabled=true;button.textContent="Testing…";deploymentTestToken="";
   deploymentRequest("/api/deployment-servers/test-connection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},"Connection test failed.")
     .then(function(data){
       deploymentTestToken=data.testToken||"";setDeploymentTestResult(data,false);
-      if(savedServer)appendDeploymentTerminalText(savedServer.id,"Connected to "+(data.hostname||savedServer.host)+". "+deploymentTestSummary(data)+"\n");
+      if(savedServer)appendDeploymentActivityText(savedServer.id,"Connected to "+(data.hostname||savedServer.host)+". "+deploymentTestSummary(data)+"\n");
     })
     .catch(function(error){
       setDeploymentTestResult({error:error.message||"Connection test failed."},true);
-      if(savedServer)appendDeploymentTerminalText(savedServer.id,"Connection test failed: "+(error.message||"Unknown SSH error.")+"\n");
+      if(savedServer)appendDeploymentActivityText(savedServer.id,"Connection test failed: "+(error.message||"Unknown SSH error.")+"\n");
     })
     .finally(function(){button.disabled=false;button.textContent="Test connection"});
 }
@@ -3242,16 +3092,16 @@ function testSavedDeploymentServer(id,button){
   var selectedProject=deploymentProjects.find(function(project){return project.id===selectedDeploymentProjectId});
   if(!selectedProject||selectedProject.serverId!==id)selectedDeploymentProjectId=null;
   expandedDeploymentServerId=id;
-  if(server)appendDeploymentTerminalText(id,"\n$ ssh -p "+server.port+" "+server.username+"@"+server.host+" [connection test]\n");
+  if(server)appendDeploymentActivityText(id,"\n$ ssh -p "+server.port+" "+server.username+"@"+server.host+" [connection test]\n");
   renderDeploymentProjectDetails();
   button.disabled=true;button.textContent="Testing…";
   deploymentRequest("/api/deployment-servers/"+encodeURIComponent(id)+"/test",{method:"POST"},"Connection test failed.")
     .then(function(data){
       if(server){server.lastTest=data;server.hostKeyFingerprint=data.hostKeyFingerprint||server.hostKeyFingerprint}
-      if(server)appendDeploymentTerminalText(id,"Connected to "+(data.hostname||server.host)+". "+deploymentTestSummary(data)+"\n");
+      if(server)appendDeploymentActivityText(id,"Connected to "+(data.hostname||server.host)+". "+deploymentTestSummary(data)+"\n");
       deploymentMessage("Connected successfully to "+(data.hostname||"the server")+".",false);
     })
-    .catch(function(error){if(server)appendDeploymentTerminalText(id,"Connection test failed: "+(error.message||"Unknown SSH error.")+"\n");deploymentMessage(error.message||"Connection test failed.",true);return loadDeploymentServers()})
+    .catch(function(error){if(server)appendDeploymentActivityText(id,"Connection test failed: "+(error.message||"Unknown SSH error.")+"\n");deploymentMessage(error.message||"Connection test failed.",true);return loadDeploymentServers()})
     .finally(function(){button.disabled=false;button.textContent=original;renderDeploymentServers()});
 }
 function testAllDeploymentServers(){
@@ -3261,7 +3111,7 @@ function testAllDeploymentServers(){
   if(firstServer){
     expandedDeploymentServerId=firstServer.id;selectedDeploymentProjectId=null;
     deploymentServers.forEach(function(server){
-      appendDeploymentTerminalText(server.id,"\n$ ssh -p "+server.port+" "+server.username+"@"+server.host+" [connection test]\n");
+      appendDeploymentActivityText(server.id,"\n$ ssh -p "+server.port+" "+server.username+"@"+server.host+" [connection test]\n");
     });
     renderDeploymentProjectDetails();
   }
@@ -3271,7 +3121,7 @@ function testAllDeploymentServers(){
       deploymentServers=data.results||[];renderDeploymentServers();
       deploymentServers.forEach(function(server){
         var result=server.lastTest;
-        appendDeploymentTerminalText(server.id,result&&result.status==="connected"
+        appendDeploymentActivityText(server.id,result&&result.status==="connected"
           ?"Connected to "+(result.hostname||server.host)+". "+deploymentTestSummary(result)+"\n"
           :"Connection test failed: "+(result&&result.message||"Unknown SSH error.")+"\n");
       });
@@ -3510,13 +3360,6 @@ $("credentials-sort").addEventListener("change",function(event){credentialListSt
   $("credentials-vault-panel").addEventListener(type,function(){resetCredentialsIdleTimer()});
 });
 window.addEventListener("pagehide",function(){
-  Object.keys(deploymentTerminalViews).forEach(function(serverId){
-    var view=deploymentTerminalViews[serverId];
-    if(!view||!view.sessionId)return;
-    var url="/api/deployment-servers/"+encodeURIComponent(serverId)+"/terminal/"+encodeURIComponent(view.sessionId)+"/close";
-    var sent=navigator.sendBeacon&&navigator.sendBeacon(url,new Blob(["{}"],{type:"application/json"}));
-    if(!sent)fetch(url,{method:"POST",credentials:"include",keepalive:true,headers:{"Content-Type":"application/json"},body:"{}"}).catch(function(){});
-  });
   if(!credentialsVaultToken)return;
   var token=credentialsVaultToken;credentialsVaultToken=null;
   if(credentialLockTimer)clearTimeout(credentialLockTimer);
