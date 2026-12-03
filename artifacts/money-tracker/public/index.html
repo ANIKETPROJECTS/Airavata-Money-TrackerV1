@@ -110,9 +110,8 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .client-list-controls input{background:var(--panel)}
 .client-result-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
 .client-filter-reset{white-space:nowrap}
-.expense-filter-controls{display:grid;grid-template-columns:minmax(180px,2fr) minmax(145px,1fr) minmax(145px,1fr) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
+.expense-filter-controls{display:grid;grid-template-columns:minmax(180px,2fr) minmax(160px,1fr) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
 .expense-filter-controls label{font-size:12px}
-.expense-filter-controls select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;width:100%}
 .expense-filter-controls input{background:#fff}
 .expense-filter-controls .expense-filter-reset{white-space:nowrap}
 .expense-filter-summary{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
@@ -1039,10 +1038,9 @@ td.note{color:#344256}
   <div class="card expense-filter-controls" hidden>
     <label>Search expense notes<input class="expense-search" type="search" placeholder="Try client, Sejal, Sairaj…" autocomplete="off"></label>
     <label>Expense group<select class="expense-group-filter"><option value="all">All expenses</option><option value="client">Client charges</option><option value="other">Other expenses</option></select></label>
-    <label>Client name<select class="expense-client-filter"><option value="all">All client names</option></select></label>
     <button class="page-button expense-filter-reset" type="button">Reset filters</button>
     <p class="expense-filter-summary" aria-live="polite"></p>
-    <p class="expense-filter-note">Client charges are identified by “client” or “visit” in the note. Put the client’s name before that word to add it to the name list.</p>
+    <p class="expense-filter-note">Client charges are identified by “client” or “visit” in the note. Search a name to see its matching total.</p>
   </div>
   <div class="card list"></div>
 </template>
@@ -1063,7 +1061,7 @@ var reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortO
 var editingEntryId=null,editingEntryType=null,editingPaymentId=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
 var clientHistoryState={payments:{search:"",filter:"all",sort:"date-desc"},invoices:{search:"",filter:"all",sort:"date-desc"}};
 var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
-var expenseFilterState={search:"",group:"all",client:"all"};
+var expenseFilterState={search:"",group:"all"};
 var sidebarCollapsed=false;
 try{sidebarCollapsed=localStorage.getItem("airavata-sidebar-collapsed")==="true"}catch(_){}
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1190,12 +1188,11 @@ $("admin-button").addEventListener("click",function(){openDialog("Admin","You ar
   var expenseFilters=s.querySelector(".expense-filter-controls");
   if(t==="expense"){
     expenseFilters.hidden=false;
-    var search=expenseFilters.querySelector(".expense-search"),group=expenseFilters.querySelector(".expense-group-filter"),client=expenseFilters.querySelector(".expense-client-filter");
+    var search=expenseFilters.querySelector(".expense-search"),group=expenseFilters.querySelector(".expense-group-filter");
     search.addEventListener("input",function(){expenseFilterState.search=search.value;historyPages.expense=1;render()});
-    group.addEventListener("change",function(){expenseFilterState.group=group.value;if(group.value==="other"){expenseFilterState.client="all";client.value="all"}historyPages.expense=1;render()});
-    client.addEventListener("change",function(){expenseFilterState.client=client.value;if(client.value!=="all"){expenseFilterState.group="client";group.value="client"}historyPages.expense=1;render()});
+    group.addEventListener("change",function(){expenseFilterState.group=group.value;historyPages.expense=1;render()});
     expenseFilters.querySelector(".expense-filter-reset").addEventListener("click",function(){
-      expenseFilterState={search:"",group:"all",client:"all"};search.value="";group.value="all";client.value="all";historyPages.expense=1;render();search.focus();
+      expenseFilterState={search:"",group:"all"};search.value="";group.value="all";historyPages.expense=1;render();search.focus();
     });
   }else expenseFilters.remove();
   var f=s.querySelector("form");f.date.value=today();
@@ -1308,27 +1305,12 @@ function clientExpenseName(entry){
   return key;
 }
 function expenseClientLabel(key){return key==="sairaj"?"Sairaj":key.charAt(0).toLocaleUpperCase("en-IN")+key.slice(1)}
-function syncExpenseClientOptions(){
-  var select=$("v-expense").querySelector(".expense-client-filter"),names=[];
-  entries.forEach(function(entry){if(entry.type!=="expense")return;var name=clientExpenseName(entry);if(name&&names.indexOf(name)<0)names.push(name)});
-  names.sort(function(a,b){return expenseClientLabel(a).localeCompare(expenseClientLabel(b),"en")});
-  var values=["all"].concat(names),existing=Array.from(select.options).map(function(option){return option.value});
-  if(values.length!==existing.length||values.some(function(value,index){return value!==existing[index]})){
-    select.textContent="";
-    select.appendChild(el("option","","All client names"));
-    names.forEach(function(name){var option=el("option","",expenseClientLabel(name));option.value=name;select.appendChild(option)});
-  }
-  if(expenseFilterState.client!=="all"&&names.indexOf(expenseFilterState.client)<0)expenseFilterState.client="all";
-  select.value=expenseFilterState.client;
-}
 function filterExpenseRows(rows){
-  syncExpenseClientOptions();
   var query=expenseFilterState.search.trim().toLocaleLowerCase("en-IN");
   var filtered=rows.filter(function(row){
     var entry=row.e,clientExpense=isClientExpense(entry),name=clientExpenseName(entry);
     if(expenseFilterState.group==="client"&&!clientExpense)return false;
     if(expenseFilterState.group==="other"&&clientExpense)return false;
-    if(expenseFilterState.client!=="all"&&name!==expenseFilterState.client)return false;
     if(query){
       var searchable=[entry.note||"",entry.date||"",String(entry.amount),name?expenseClientLabel(name):""].join(" ").toLocaleLowerCase("en-IN");
       if(searchable.indexOf(query)<0)return false;
