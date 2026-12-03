@@ -47,6 +47,18 @@ h2{font-size:16px;margin:28px 0 10px}
 .label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .big{font-size:clamp(34px,7vw,52px);font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.collection-period-controls{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px;margin-bottom:14px}
+.collection-period-controls input{background:#fff}
+.collection-period-caption{margin:0 0 14px;color:var(--muted);font-size:12px}
+.collection-period-total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:10px;background:var(--blue-bg)}
+.collection-period-total strong{color:var(--blue);font-size:22px;font-variant-numeric:tabular-nums}
+.collection-period-total small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.collection-period-error{margin:0 0 12px;color:var(--red);font-size:13px}
+.collection-month-list{margin-top:12px;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+.collection-month-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.collection-month-row:last-child{border-bottom:0}
+.collection-month-row span{color:var(--muted)}
+.collection-month-row strong{font-variant-numeric:tabular-nums}
 .stat{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
 .g{color:var(--green)}.r{color:var(--red)}.b{color:var(--blue)}
 form{display:grid;grid-template-columns:160px 160px 1fr auto;gap:10px;align-items:end}
@@ -558,6 +570,8 @@ td.note{color:#344256}
   .deployment-list-controls label:first-child{grid-column:auto}
   .deployment-server-toggle{padding:13px}
   .deployment-server-card-body{padding:0 12px 12px}
+  .collection-period-controls{grid-template-columns:1fr}
+  .collection-period-total{align-items:flex-start;flex-direction:column;gap:4px}
   .deployment-server-projects-head{align-items:flex-start;flex-direction:column}
   .deployment-server-project-actions{justify-content:flex-start}
 }
@@ -615,6 +629,17 @@ td.note{color:#344256}
     <div class="grid2">
       <div class="card"><div class="label">Total deposited</div><div class="stat g" id="d-dep">—</div></div>
       <div class="card"><div class="label">Total expense</div><div class="stat r" id="d-exp">—</div></div>
+    </div>
+    <h2>Money collected by month</h2>
+    <div class="card">
+      <div class="collection-period-controls" aria-label="Collection date range">
+        <label>From date<input id="dashboard-collection-from" type="date" required></label>
+        <label>To date<input id="dashboard-collection-to" type="date" required></label>
+      </div>
+      <p class="collection-period-caption">Collected amounts are grouped by calendar month within the selected dates. Defaults to the 5th of last month through the 5th of this month.</p>
+      <p id="dashboard-collection-error" class="collection-period-error" role="alert" hidden></p>
+      <div class="collection-period-total"><span>Total collected in range<small id="dashboard-collection-range"></small></span><strong id="dashboard-collection-total">—</strong></div>
+      <div id="dashboard-collection-months" class="collection-month-list" aria-live="polite"></div>
     </div>
     <h2>Latest activity</h2>
     <div class="card" id="d-list"></div>
@@ -1040,6 +1065,61 @@ function apiFetch(url,options){
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function cents(n){return Math.round(Number(n)*100)}
 function totals(){var d=0,x=0;entries.forEach(function(e){if(e.type==="deposit")d+=cents(e.amount);else if(e.type==="expense")x+=cents(e.amount)});return{dep:d/100,exp:x/100,bal:(d-x)/100}}
+function dashboardDateValue(year,month,day){return new Date(Date.UTC(year,month,day)).toISOString().slice(0,10)}
+function defaultDashboardCollectionRange(){
+  var now=new Date();
+  return{from:dashboardDateValue(now.getFullYear(),now.getMonth()-1,5),to:dashboardDateValue(now.getFullYear(),now.getMonth(),5)};
+}
+function renderDashboardCollections(){
+  var from=$("dashboard-collection-from").value,to=$("dashboard-collection-to").value,total=$("dashboard-collection-total"),rangeLabel=$("dashboard-collection-range"),list=$("dashboard-collection-months"),error=$("dashboard-collection-error");
+  error.hidden=true;error.textContent="";list.textContent="";
+  if(!loaded){
+    total.textContent="—";rangeLabel.textContent="";
+    list.appendChild(el("div","collection-month-row",loadError?"Collection data could not be loaded.":"Loading collection data…"));
+    return;
+  }
+  if(!from||!to){
+    total.textContent="—";rangeLabel.textContent="";
+    error.textContent="Choose both a start and end date.";error.hidden=false;
+    return;
+  }
+  if(from>to){
+    total.textContent="—";rangeLabel.textContent="";
+    error.textContent="The start date must be on or before the end date.";error.hidden=false;
+    return;
+  }
+  var firstMonth=Number(from.slice(0,4))*12+Number(from.slice(5,7))-1;
+  var lastMonth=Number(to.slice(0,4))*12+Number(to.slice(5,7))-1;
+  if(lastMonth-firstMonth>119){
+    total.textContent="—";rangeLabel.textContent="";
+    error.textContent="Choose a date range of 10 years or less.";error.hidden=false;
+    return;
+  }
+  var monthlyTotals={},totalCents=0;
+  entries.forEach(function(entry){
+    if(entry.type!=="deposit"||entry.date<from||entry.date>to)return;
+    var amountCents=cents(entry.amount);
+    if(!Number.isFinite(amountCents))return;
+    var month=entry.date.slice(0,7);
+    monthlyTotals[month]=(monthlyTotals[month]||0)+amountCents;
+    totalCents+=amountCents;
+  });
+  total.textContent=money(totalCents/100);
+  rangeLabel.textContent=fmtDate(from)+" – "+fmtDate(to);
+  for(var monthIndex=firstMonth;monthIndex<=lastMonth;monthIndex++){
+    var year=Math.floor(monthIndex/12),monthNumber=monthIndex%12+1,monthKey=String(year)+"-"+String(monthNumber).padStart(2,"0");
+    var row=el("div","collection-month-row"),monthDate=new Date(Date.UTC(year,monthNumber-1,1));
+    row.appendChild(el("span","",monthDate.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"})));
+    row.appendChild(el("strong","",money((monthlyTotals[monthKey]||0)/100)));
+    list.appendChild(row);
+  }
+}
+function initializeDashboardCollectionControls(){
+  var range=defaultDashboardCollectionRange(),from=$("dashboard-collection-from"),to=$("dashboard-collection-to");
+  from.value=range.from;to.value=range.to;
+  from.addEventListener("change",renderDashboardCollections);
+  to.addEventListener("change",renderDashboardCollections);
+}
 function openDialog(title,message,confirmLabel,onConfirm,danger){
   var modal=$("app-dialog"),confirmButton=$("dialog-confirm");
   dialogReturnFocus=document.activeElement;dialogAction=onConfirm||null;dialogBusy=false;
@@ -2244,9 +2324,10 @@ function uploadOldInvoice(form){
 function render(){
   $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
   var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list"),$("deleted-list")];
-  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Tracker data could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));loadError?empty($("reminders-list"),"Reminders could not be loaded."):skeleton($("reminders-list"));loadError?empty($("notifications-list"),"Notifications could not be loaded."):skeleton($("notifications-list"));loadError?empty($("notes-list"),"Task notes could not be loaded."):skeleton($("notes-list"));return}
+  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Tracker data could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));loadError?empty($("reminders-list"),"Reminders could not be loaded."):skeleton($("reminders-list"));loadError?empty($("notifications-list"),"Notifications could not be loaded."):skeleton($("notifications-list"));loadError?empty($("notes-list"),"Task notes could not be loaded."):skeleton($("notes-list"));renderDashboardCollections();return}
   $("d-bal").textContent=money(T.bal);
   $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
+  renderDashboardCollections();
   $("v-deposit").querySelector(".total").textContent=money(T.dep);
   $("v-expense").querySelector(".total").textContent=money(T.exp);
   var newest=ordered().slice().reverse();
@@ -3434,6 +3515,7 @@ $("sidebar-toggle").addEventListener("click",function(){
   try{localStorage.setItem("airavata-sidebar-collapsed",String(sidebarCollapsed))}catch(_){}
   applySidebarState();
 });
+initializeDashboardCollectionControls();
 applySidebarState();
 $("retry").addEventListener("click",function(){load()});
 window.addEventListener("hashchange",function(){if(!$("tracker-app").hidden){show(location.hash.slice(1));load()}});
