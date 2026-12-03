@@ -110,6 +110,13 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .client-list-controls input{background:var(--panel)}
 .client-result-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
 .client-filter-reset{white-space:nowrap}
+.expense-filter-controls{display:grid;grid-template-columns:minmax(180px,2fr) minmax(145px,1fr) minmax(145px,1fr) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
+.expense-filter-controls label{font-size:12px}
+.expense-filter-controls select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;width:100%}
+.expense-filter-controls input{background:#fff}
+.expense-filter-controls .expense-filter-reset{white-space:nowrap}
+.expense-filter-summary{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.expense-filter-note{grid-column:1/-1;margin:-2px 0 0;color:var(--muted);font-size:11px}
 .client-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .client-form-grid .wide{grid-column:1/-1}
 .client-form-grid select,.client-form-grid textarea{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
@@ -198,6 +205,7 @@ body:has(.reminder-alert:not([hidden])){overflow:hidden}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 .client-list-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.expense-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 .client-search-label{grid-column:span 2}
 .client-history-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 .reminder-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -220,6 +228,8 @@ main{height:auto;min-height:58vh;overflow:visible;padding:20px 14px}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 .client-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .expense-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .expense-filter-controls label:first-child,.expense-filter-controls .expense-filter-note{grid-column:1/-1}
 .client-search-label{grid-column:1/-1}
   .client-history-controls{grid-template-columns:1fr}
 .client-filter-reset{width:100%}
@@ -557,6 +567,9 @@ td.note{color:#344256}
   .deployment-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .deployment-list-controls label:first-child{grid-column:1/-1}
   .deployment-list-controls .page-button{width:100%}
+  .expense-filter-controls{grid-template-columns:1fr}
+  .expense-filter-controls label:first-child,.expense-filter-controls .expense-filter-note{grid-column:auto}
+  .expense-filter-controls .expense-filter-reset{width:100%}
   .app.sidebar-collapsed nav{max-height:78px;padding:9px 12px;overflow:hidden}
   .app.sidebar-collapsed nav .brand{align-items:center;flex-direction:row;gap:9px;padding:0 4px;margin:0}
   .app.sidebar-collapsed nav .brand:after{display:none}
@@ -1023,6 +1036,14 @@ td.note{color:#344256}
   </div>
   <div class="card" style="margin-top:14px"><div class="label">Total</div><div class="stat total">—</div></div>
   <h2>History</h2>
+  <div class="card expense-filter-controls" hidden>
+    <label>Search expense notes<input class="expense-search" type="search" placeholder="Try client, Sejal, Sairaj…" autocomplete="off"></label>
+    <label>Expense group<select class="expense-group-filter"><option value="all">All expenses</option><option value="client">Client charges</option><option value="other">Other expenses</option></select></label>
+    <label>Client name<select class="expense-client-filter"><option value="all">All client names</option></select></label>
+    <button class="page-button expense-filter-reset" type="button">Reset filters</button>
+    <p class="expense-filter-summary" aria-live="polite"></p>
+    <p class="expense-filter-note">Client charges are identified by “client” or “visit” in the note. Put the client’s name before that word to add it to the name list.</p>
+  </div>
   <div class="card list"></div>
 </template>
 <script>
@@ -1042,6 +1063,7 @@ var reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortO
 var editingEntryId=null,editingEntryType=null,editingPaymentId=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
 var clientHistoryState={payments:{search:"",filter:"all",sort:"date-desc"},invoices:{search:"",filter:"all",sort:"date-desc"}};
 var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
+var expenseFilterState={search:"",group:"all",client:"all"};
 var sidebarCollapsed=false;
 try{sidebarCollapsed=localStorage.getItem("airavata-sidebar-collapsed")==="true"}catch(_){}
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1165,6 +1187,17 @@ $("admin-button").addEventListener("click",function(){openDialog("Admin","You ar
   s.querySelector("h1").textContent=t==="deposit"?"Deposited":"Expense";
   var b=s.querySelector(".btn");b.classList.add(t==="deposit"?"g":"r");b.textContent=t==="deposit"?"Add deposit":"Add expense";
   s.querySelector(".total").classList.add(t==="deposit"?"g":"r");
+  var expenseFilters=s.querySelector(".expense-filter-controls");
+  if(t==="expense"){
+    expenseFilters.hidden=false;
+    var search=expenseFilters.querySelector(".expense-search"),group=expenseFilters.querySelector(".expense-group-filter"),client=expenseFilters.querySelector(".expense-client-filter");
+    search.addEventListener("input",function(){expenseFilterState.search=search.value;historyPages.expense=1;render()});
+    group.addEventListener("change",function(){expenseFilterState.group=group.value;if(group.value==="other"){expenseFilterState.client="all";client.value="all"}historyPages.expense=1;render()});
+    client.addEventListener("change",function(){expenseFilterState.client=client.value;if(client.value!=="all"){expenseFilterState.group="client";group.value="client"}historyPages.expense=1;render()});
+    expenseFilters.querySelector(".expense-filter-reset").addEventListener("click",function(){
+      expenseFilterState={search:"",group:"all",client:"all"};search.value="";group.value="all";client.value="all";historyPages.expense=1;render();search.focus();
+    });
+  }else expenseFilters.remove();
   var f=s.querySelector("form");f.date.value=today();
   f.querySelector(".cancel-edit").addEventListener("click",function(){resetEntryForm(t,f)});
   f.addEventListener("submit",function(ev){ev.preventDefault();submit(t,f)});
@@ -1258,6 +1291,54 @@ function typePill(td,e){var d=e.type==="deposit";td.appendChild(el("span","pill 
 function amtCell(td,e){var d=e.type==="deposit";td.className="num "+(d?"g":"r");td.textContent=(d?"+ ":"− ")+money(Number(e.amount))}
 function viewEntry(entry){openDialog((entry.type==="deposit"?"Deposit":"Expense")+" details","Date: "+fmtDate(entry.date)+"\nAmount: "+money(entry.amount)+"\nNote: "+(entry.note||"—"),"Close")}
 function ordered(){var arr=entries.map(function(e,i){return{e:e,i:i}});arr.sort(function(a,b){return a.e.date<b.e.date?-1:a.e.date>b.e.date?1:a.i-b.i});return arr}
+function isClientExpense(entry){return /\b(?:client|clients|visit|visits)\b/i.test(String(entry.note||""))}
+function clientExpenseName(entry){
+  var note=String(entry.note||""),marker=/\b(?:client|clients|visit|visits)\b/i.exec(note);
+  if(!marker)return"";
+  var stop={auto:1,expense:1,expenses:1,client:1,clients:1,visit:1,visits:1,charge:1,charges:1,fee:1,fees:1,for:1,from:1,at:1,on:1,to:1,the:1,of:1,by:1,with:1,jan:1,january:1,feb:1,february:1,mar:1,march:1,apr:1,april:1,may:1,jun:1,june:1,jul:1,july:1,aug:1,august:1,sep:1,september:1,oct:1,october:1,nov:1,november:1,dec:1,december:1};
+  var words=note.slice(0,marker.index).match(/[a-z]+(?:['’-][a-z]+)*/gi)||[];
+  var name=words.find(function(word){return!stop[word.toLowerCase()]});
+  if(!name){
+    words=note.slice(marker.index+marker[0].length).match(/[a-z]+(?:['’-][a-z]+)*/gi)||[];
+    name=words.find(function(word){return!stop[word.toLowerCase()]});
+  }
+  if(!name)return"";
+  var key=name.toLocaleLowerCase("en-IN");
+  if(key==="siraj")key="sairaj";
+  return key;
+}
+function expenseClientLabel(key){return key==="sairaj"?"Sairaj":key.charAt(0).toLocaleUpperCase("en-IN")+key.slice(1)}
+function syncExpenseClientOptions(){
+  var select=$("v-expense").querySelector(".expense-client-filter"),names=[];
+  entries.forEach(function(entry){if(entry.type!=="expense")return;var name=clientExpenseName(entry);if(name&&names.indexOf(name)<0)names.push(name)});
+  names.sort(function(a,b){return expenseClientLabel(a).localeCompare(expenseClientLabel(b),"en")});
+  var values=["all"].concat(names),existing=Array.from(select.options).map(function(option){return option.value});
+  if(values.length!==existing.length||values.some(function(value,index){return value!==existing[index]})){
+    select.textContent="";
+    select.appendChild(el("option","","All client names"));
+    names.forEach(function(name){var option=el("option","",expenseClientLabel(name));option.value=name;select.appendChild(option)});
+  }
+  if(expenseFilterState.client!=="all"&&names.indexOf(expenseFilterState.client)<0)expenseFilterState.client="all";
+  select.value=expenseFilterState.client;
+}
+function filterExpenseRows(rows){
+  syncExpenseClientOptions();
+  var query=expenseFilterState.search.trim().toLocaleLowerCase("en-IN");
+  var filtered=rows.filter(function(row){
+    var entry=row.e,clientExpense=isClientExpense(entry),name=clientExpenseName(entry);
+    if(expenseFilterState.group==="client"&&!clientExpense)return false;
+    if(expenseFilterState.group==="other"&&clientExpense)return false;
+    if(expenseFilterState.client!=="all"&&name!==expenseFilterState.client)return false;
+    if(query){
+      var searchable=[entry.note||"",entry.date||"",String(entry.amount),name?expenseClientLabel(name):""].join(" ").toLocaleLowerCase("en-IN");
+      if(searchable.indexOf(query)<0)return false;
+    }
+    return true;
+  });
+  var subtotal=filtered.reduce(function(sum,row){return sum+cents(row.e.amount)},0);
+  $("v-expense").querySelector(".expense-filter-summary").textContent="Showing "+filtered.length+" of "+rows.length+" expenses · Filtered total "+money(subtotal/100);
+  return filtered;
+}
 function currentMonth(){return today().slice(0,7)}
 function monthLabel(value){var d=new Date(value+"-01T00:00:00Z");return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{month:"short",year:"numeric",timeZone:"UTC"})}
 function periodLabel(start,end){
@@ -2336,8 +2417,9 @@ function render(){
   if(!entries.length)empty(boxes[0],"No activity yet. Add a deposit to get started.");
   else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Actions",num:true,cell:function(td,o){var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewEntry(o.e)});edit.addEventListener("click",function(){editEntry(o.e)});remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(view,edit,remove)}}]);
   ["deposit","expense"].forEach(function(t,k){
-    var list=newest.filter(function(o){return o.e.type===t}),box=boxes[1+k];
-    if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":"No expenses recorded yet.");
+    var allRows=newest.filter(function(o){return o.e.type===t}),list=allRows,box=boxes[1+k];
+    if(t==="expense")list=filterExpenseRows(allRows);
+    if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":allRows.length?"No expenses match these filters.":"No expenses recorded yet.");
     historyPages[t]=Math.min(historyPages[t],Math.max(1,Math.ceil(list.length/pageSize)));
     var pageRows=list.slice((historyPages[t]-1)*pageSize,historyPages[t]*pageSize);
     table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Actions",num:true,cell:function(td,o){var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewEntry(o.e)});edit.addEventListener("click",function(){editEntry(o.e)});remove.setAttribute("aria-label","Delete entry "+String(o.e.id));remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(view,edit,remove)}}]);
