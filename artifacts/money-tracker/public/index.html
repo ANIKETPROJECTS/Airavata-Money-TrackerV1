@@ -1155,12 +1155,13 @@ td.note{color:#344256}
     <p class="msg" id="document-message" role="status" aria-live="polite"></p>
     <div class="card document-card">
       <h2 id="document-form-heading">Generate a Word document</h2>
-      <p class="document-editor-hint">Generated documents are saved as editable Word files. View them here and edit their fields on this page; uploaded PDF invoices remain PDFs.</p>
+      <p class="document-editor-hint">Generated invoices use the uploaded Airavata layout with its logo, watermark, contact details, bank block, QR code, and footer. View and edit documents here; uploaded PDF invoices remain PDFs.</p>
       <form id="document-form" class="client-form-grid">
         <label>Document type<select name="type" id="document-type"><option value="invoice">Invoice</option><option value="quotation">Quotation</option><option value="srs">SRS</option><option value="other">Other document</option></select></label>
         <label>Document title<input name="title" maxlength="180" required placeholder="Example: Website development"></label>
         <label>Saved client<select name="clientId" id="document-client" class="document-client-select"><option value="">Enter client manually</option></select></label>
         <label>Client / recipient<input name="clientName" maxlength="180" placeholder="Client or organization name"></label>
+        <label class="wide" id="document-address-wrap">Client / billing address<textarea name="clientAddress" maxlength="500" rows="2" placeholder="Address shown beneath the client name on the invoice"></textarea></label>
         <label>Reference / document number<input name="number" maxlength="100" placeholder="Enter your existing number, if any"></label>
         <label>Date<input name="issueDate" type="date" required></label>
         <label class="wide" id="document-due-wrap">Due date / quotation valid until<input name="dueDate" type="date"></label>
@@ -2752,7 +2753,7 @@ function editDocument(record){
     editingDocumentId=record.id;
     var form=$("document-form"),data=record.sourceData;
     form.elements.type.value=data.type;form.elements.title.value=data.title;form.elements.clientId.value=data.clientId||"";
-    form.elements.clientName.value=data.clientName||record.clientName||"";form.elements.number.value=data.number||record.number||"";
+    form.elements.clientName.value=data.clientName||record.clientName||"";form.elements.clientAddress.value=data.clientAddress||"";form.elements.number.value=data.number||record.number||"";
     form.elements.issueDate.value=data.issueDate||record.issueDate||today();form.elements.dueDate.value=data.dueDate||"";
     $("document-items").textContent="";
     if(data.type==="invoice"||data.type==="quotation"){
@@ -2923,13 +2924,14 @@ function addDocumentItem(description,quantity,rate){
 function syncDocumentForm(){
   var type=$("document-type").value,financial=type==="invoice"||type==="quotation";
   $("document-financial-fields").hidden=!financial;
+  $("document-address-wrap").hidden=!financial;
   $("document-srs-fields").hidden=type!=="srs";
   $("document-other-fields").hidden=type!=="other";
   $("document-due-wrap").hidden=!financial;
 }
 function documentPayload(form){
   var type=form.elements.type.value;
-  var body={type:type,title:form.elements.title.value.trim(),clientId:form.elements.clientId.value||null,clientName:form.elements.clientName.value.trim(),number:form.elements.number.value.trim(),issueDate:form.elements.issueDate.value,dueDate:form.elements.dueDate.value||null};
+  var body={type:type,title:form.elements.title.value.trim(),clientId:form.elements.clientId.value||null,clientName:form.elements.clientName.value.trim(),clientAddress:form.elements.clientAddress.value.trim(),number:form.elements.number.value.trim(),issueDate:form.elements.issueDate.value,dueDate:form.elements.dueDate.value||null};
   if(!body.title)return{error:"Enter a document title."};
   if((type==="invoice"||type==="quotation")&&!body.clientName)return{error:"Choose a saved client or enter a client/recipient name."};
   if(type==="invoice"||type==="quotation"){
@@ -4298,7 +4300,7 @@ $("document-cancel-edit").addEventListener("click",resetDocumentForm);
 $("document-add-item").addEventListener("click",function(){addDocumentItem()});
 $("document-form").elements.clientId.addEventListener("change",function(event){
   var client=clients.find(function(item){return item.id===event.currentTarget.value});
-  if(client)$("document-form").elements.clientName.value=client.name;
+  if(client){$("document-form").elements.clientName.value=client.name;$("document-form").elements.clientAddress.value=client.details||""}
 });
 $("document-upload-form").elements.clientId.addEventListener("change",function(event){
   var client=clients.find(function(item){return item.id===event.currentTarget.value});

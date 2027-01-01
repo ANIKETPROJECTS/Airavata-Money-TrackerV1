@@ -1,13 +1,16 @@
 import express from 'express';
 import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { AlignmentType, Document as WordDocument, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
+import Docxtemplater from 'docxtemplater';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
+import PizZip from 'pizzip';
 import {
   registerDeploymentServerRoutes,
   validDeploymentProjectRecord,
@@ -17,6 +20,8 @@ const require = createRequire(import.meta.url);
 const webPush = require('web-push');
 
 const folder = path.dirname(fileURLToPath(import.meta.url));
+const invoiceTemplateFile = path.join(folder, 'templates', 'airavata-invoice-template.docx');
+const invoiceTemplateVersion = 'airavata-invoice-v1';
 dotenv.config({ path: path.join(folder, '.env') });
 const app = express();
 const trackerUserId = process.env.TRACKER_USER_ID;
@@ -275,6 +280,7 @@ function validDocument(record) {
       && record.sourceData && typeof record.sourceData === 'object'
       && record.sourceData.type === record.type))
     && (record.fileType === undefined || ['pdf', 'docx'].includes(record.fileType))
+    && (record.templateVersion === undefined || record.templateVersion === invoiceTemplateVersion)
     && typeof record.originalName === 'string' && record.originalName.length <= 255
     && (record.fileId === undefined || (typeof record.fileId === 'string' && ObjectId.isValid(record.fileId)))
     && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt)));
@@ -859,12 +865,15 @@ function buildDocumentData(body, store) {
   const client = clientId ? store.clients.find(item => item.id === clientId) : null;
   if (clientId && !client) return { error: 'The selected client no longer exists. Refresh and choose again.' };
   const clientName = client ? client.name : cleanDocumentText(body.clientName, 180);
+  const clientAddress = typeof body.clientAddress === 'string'
+    ? cleanDocumentText(body.clientAddress, 500)
+    : client ? cleanDocumentText(client.details, 500) : '';
   if ((type === 'invoice' || type === 'quotation') && !clientName) return { error: 'Enter the client or recipient name.' };
 
   const dueDate = body.dueDate === '' || body.dueDate == null ? null : body.dueDate;
   if (dueDate && !validDate(dueDate)) return { error: 'Enter a valid due date or quotation expiry date.' };
   const result = {
-    type, title, number, issueDate, dueDate, clientId, clientName,
+    type, title, number, issueDate, dueDate, clientId, clientName, clientAddress,
     clientEmail: client?.email || '',
     clientPhone: client?.phone || '',
     amount: null
@@ -921,7 +930,8 @@ function buildDocumentData(body, store) {
 function documentSourceData(data) {
   const common = {
     type: data.type, title: data.title, number: data.number,
-    clientId: data.clientId, clientName: data.clientName, issueDate: data.issueDate, dueDate: data.dueDate
+    clientId: data.clientId, clientName: data.clientName, clientAddress: data.clientAddress || '',
+    issueDate: data.issueDate, dueDate: data.dueDate
   };
   if (data.type === 'invoice' || data.type === 'quotation') {
     return { ...common, items: data.items.map(item => ({ description: item.description, quantity: item.quantity, rate: item.rate })),
@@ -932,6 +942,78 @@ function documentSourceData(data) {
       scope: data.scope, requirements: data.requirements, acceptanceCriteria: data.acceptanceCriteria };
   }
   return { ...common, body: data.body };
+}
+
+function invoiceDate(value) {
+  if (!value) return '—';
+  const [year, month, day] = value.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+function invoiceAmountNumber(value) {
+  const hasPaise = Math.round(Number(value) * 100) % 100 !== 0;
+  return new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
+function numberWordsUnderThousand(value) {
+  const ones = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  if (value < 20) return ones[value];
+  if (value < 100) return `${tens[Math.floor(value / 10)]}${value % 10 ? ` ${ones[value % 10]}` : ''}`;
+  return `${ones[Math.floor(value / 100)]} Hundred${value % 100 ? ` ${numberWordsUnderThousand(value % 100)}` : ''}`;
+}
+
+function numberWordsBelowTenThousand(value) {
+  if (value < 1000) return numberWordsUnderThousand(value);
+  return `One Thousand${value % 1000 ? ` ${numberWordsUnderThousand(value % 1000)}` : ''}`;
+}
+
+function rupeesInWords(value) {
+  const roundedPaise = Math.round(value * 100);
+  const rupees = Math.floor(roundedPaise / 100);
+  const paise = roundedPaise % 100;
+  let remainder = rupees;
+  const parts = [];
+  for (const [unit, label] of [[10000000, 'Crore'], [100000, 'Lakh'], [1000, 'Thousand'], [100, 'Hundred']]) {
+    const quantity = Math.floor(remainder / unit);
+    if (quantity) {
+      parts.push(`${numberWordsBelowTenThousand(quantity)} ${label}`);
+      remainder %= unit;
+    }
+  }
+  if (remainder) parts.push(numberWordsUnderThousand(remainder));
+  if (!parts.length) parts.push('Zero');
+  return `${parts.join(' ')}${paise ? ` and ${numberWordsUnderThousand(paise)} Paise` : ''} Only`;
+}
+
+async function generateInvoiceTemplateDocx(data) {
+  const zip = new PizZip(readFileSync(invoiceTemplateFile));
+  const document = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
+  const hasTax = data.taxRate !== null && data.taxRate > 0;
+  document.render({
+    items: data.items.map((item, index) => ({
+      lineNumber: String(index + 1),
+      description: item.description,
+      amount: invoiceAmountNumber(item.lineTotal)
+    })),
+    amountWords: rupeesInWords(data.total),
+    total: invoiceAmountNumber(data.total),
+    amountLabel: hasTax ? 'Subtotal' : 'Amount',
+    amountValue: invoiceAmountNumber(hasTax ? data.subtotal : data.total),
+    taxLabel: hasTax ? `Tax (${invoiceAmountNumber(data.taxRate)}%)` : 'Subtotal',
+    taxAmount: invoiceAmountNumber(hasTax ? data.taxAmount : data.subtotal),
+    documentDate: invoiceDate(data.issueDate),
+    dueDate: invoiceDate(data.dueDate),
+    clientName: data.clientName || '—',
+    clientAddress: data.clientAddress || '—',
+    number: data.number || '—',
+    notes: data.terms || 'Thank you for your Business'
+  });
+  return document.getZip().generate({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
 function wordTextParagraph(value, options = {}) {
@@ -1901,6 +1983,8 @@ app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, r
       fileType: 'docx',
       sourceData: documentSourceData(regenerateData)
     });
+    if (regenerateData.type === 'invoice') record.templateVersion = invoiceTemplateVersion;
+    else delete record.templateVersion;
   } else {
     if (replacement && replacement.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
       return res.status(400).json({ error: 'Replacement file must be a valid PDF.' });
@@ -1934,7 +2018,10 @@ app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, r
   let nextFileId = null;
   try {
     if (regenerateData) {
-      nextFileId = await uploadDocx(record.id, await generateDocumentDocx(regenerateData));
+      const content = regenerateData.type === 'invoice'
+        ? await generateInvoiceTemplateDocx(regenerateData)
+        : await generateDocumentDocx(regenerateData);
+      nextFileId = await uploadDocx(record.id, content);
       record.fileType = 'docx';
     } else if (replacement) {
       nextFileId = await uploadPdf(record.id, replacement.buffer);
@@ -1963,12 +2050,16 @@ app.post('/api/documents/generate', async (req, res, next) => {
     clientId: data.clientId, clientName: data.clientName,
     issueDate: data.issueDate, amount: data.amount, note: '',
     source: 'generated', originalName: safeOriginalName(`${data.number || data.title}.docx`), fileType: 'docx',
-    createdAt: new Date().toISOString(), sourceData: documentSourceData(data), demo: false
+    createdAt: new Date().toISOString(), sourceData: documentSourceData(data), demo: false,
+    ...(data.type === 'invoice' ? { templateVersion: invoiceTemplateVersion } : {})
   };
   if (data.type === 'srs') data.clientEmail = data.clientId ? store.clients.find(item => item.id === data.clientId)?.email || '' : '';
   let fileId = null;
   try {
-    fileId = await uploadDocx(id, await generateDocumentDocx(data));
+    const content = data.type === 'invoice'
+      ? await generateInvoiceTemplateDocx(data)
+      : await generateDocumentDocx(data);
+    fileId = await uploadDocx(id, content);
     record.fileId = String(fileId);
     const latestStore = readStore();
     latestStore.documents.unshift(record);
@@ -2020,12 +2111,17 @@ app.get('/api/documents/:id/file', async (req, res, next) => {
   const document = store.documents.find(item => item.id === req.params.id);
   if (!document) return res.status(404).json({ error: 'Document not found.' });
   try {
-    if (generatedDocumentHasSource(document) && !documentIsDocx(document)) {
+    const needsInvoiceTemplateRefresh = generatedDocumentHasSource(document)
+      && document.sourceData.type === 'invoice'
+      && document.templateVersion !== invoiceTemplateVersion;
+    if (generatedDocumentHasSource(document) && (!documentIsDocx(document) || needsInvoiceTemplateRefresh)) {
       const sourceData = { ...document.sourceData };
       if (sourceData.clientId && !store.clients.some(client => client.id === sourceData.clientId)) sourceData.clientId = null;
       const parsed = buildDocumentData(sourceData, store);
       if (parsed.error) return res.status(409).json({ error: 'This older document cannot be converted to Word until its source fields are corrected.' });
-      const content = await generateDocumentDocx(parsed.data);
+      const content = parsed.data.type === 'invoice'
+        ? await generateInvoiceTemplateDocx(parsed.data)
+        : await generateDocumentDocx(parsed.data);
       const fileName = documentDownloadName(document, 'docx');
       res.set({
         'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
