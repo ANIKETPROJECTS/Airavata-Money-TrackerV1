@@ -1,11 +1,10 @@
 import express from 'express';
 import { createHash, createHmac, createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { readFileSync, createWriteStream, mkdirSync, unlinkSync, existsSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import PDFDocument from 'pdfkit';
+import { AlignmentType, Document as WordDocument, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
@@ -18,11 +17,7 @@ const require = createRequire(import.meta.url);
 const webPush = require('web-push');
 
 const folder = path.dirname(fileURLToPath(import.meta.url));
-const documentsFolder = path.join(folder, 'documents');
-const letterheadFile = path.join(folder, 'templates', 'airavata-letterhead.png');
-const unicodeFontFile = path.join(folder, 'templates', 'DejaVuSans.ttf');
 dotenv.config({ path: path.join(folder, '.env') });
-mkdirSync(documentsFolder, { recursive: true, mode: 0o700 });
 const app = express();
 const trackerUserId = process.env.TRACKER_USER_ID;
 const trackerPassword = process.env.TRACKER_PASSWORD;
@@ -279,6 +274,7 @@ function validDocument(record) {
     && (record.sourceData === undefined || (record.source === 'generated'
       && record.sourceData && typeof record.sourceData === 'object'
       && record.sourceData.type === record.type))
+    && (record.fileType === undefined || ['pdf', 'docx'].includes(record.fileType))
     && typeof record.originalName === 'string' && record.originalName.length <= 255
     && (record.fileId === undefined || (typeof record.fileId === 'string' && ObjectId.isValid(record.fileId)))
     && typeof record.createdAt === 'string' && Number.isFinite(Date.parse(record.createdAt)));
@@ -661,12 +657,37 @@ function uploadPdf(documentId, content) {
   });
 }
 
-async function findPdfFile(record) {
+function uploadDocx(documentId, content) {
+  return new Promise((resolve, reject) => {
+    const upload = documentBucket.openUploadStream(`${documentId}.docx`, {
+      metadata: { documentId, contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
+    });
+    upload.once('error', reject);
+    upload.once('finish', () => resolve(upload.id));
+    upload.end(content);
+  });
+}
+
+function documentIsDocx(record) {
+  return record.fileType === 'docx' || /\.docx$/i.test(record.originalName || '');
+}
+
+function generatedDocumentHasSource(record) {
+  return record.source === 'generated' && record.sourceData && typeof record.sourceData === 'object';
+}
+
+function documentDownloadName(record, extension) {
+  const base = String(record.number || record.title || 'document').replace(/\.[^.]+$/, '');
+  return safeOriginalName(`${base}.${extension}`);
+}
+
+async function findDocumentFile(record) {
   if (record.fileId && ObjectId.isValid(record.fileId)) {
     const stored = await documentBucket.find({ _id: new ObjectId(record.fileId) }).limit(1).next();
     if (stored) return stored;
   }
-  return documentBucket.find({ filename: `${record.id}.pdf` })
+  const extension = documentIsDocx(record) ? 'docx' : 'pdf';
+  return documentBucket.find({ filename: `${record.id}.${extension}` })
     .sort({ uploadDate: -1 })
     .limit(1)
     .next();
@@ -913,112 +934,136 @@ function documentSourceData(data) {
   return { ...common, body: data.body };
 }
 
-function ensureRoom(pdf, required, repeatHeader) {
-  if (pdf.y + required <= pdf.page.height - 82) return;
-  pdf.addPage();
-  if (repeatHeader) repeatHeader();
+function wordTextParagraph(value, options = {}) {
+  return new Paragraph({
+    children: [new TextRun({
+      text: String(value ?? ''),
+      bold: Boolean(options.bold),
+      color: options.color || '233247',
+      size: options.size || 21
+    })],
+    alignment: options.alignment,
+    spacing: { after: options.after ?? 120 }
+  });
 }
 
-function generateDocumentPdf(data, outputFile) {
-  return new Promise((resolve, reject) => {
-    const pdf = new PDFDocument({
-      size: 'A4',
-      margins: { top: 112, bottom: 82, left: 44, right: 44 },
-      compress: true
-    });
-    const output = createWriteStream(outputFile, { mode: 0o600 });
-    const addLetterhead = () => {
-      pdf.image(letterheadFile, 0, 0, { width: pdf.page.width, height: pdf.page.height });
-      pdf.x = 44;
-      pdf.y = 112;
-    };
-    output.once('finish', resolve);
-    output.once('error', reject);
-    pdf.once('error', reject);
-    pdf.on('pageAdded', addLetterhead);
-    pdf.pipe(output);
-    pdf.font(unicodeFontFile).fillColor('#22302b').fontSize(10);
-
-    const section = (heading, value) => {
-      if (!value) return;
-      ensureRoom(pdf, 48);
-      pdf.moveDown(0.65).fontSize(11).fillColor('#2556a6').text(heading);
-      pdf.moveDown(0.25).fontSize(9.5).fillColor('#22302b').text(value, { width: 507, lineGap: 3 });
-      pdf.moveDown(0.35);
-    };
-    const rowHeader = () => {
-      const y = pdf.y;
-      pdf.rect(44, y, 507, 24).fill('#e2eaf7');
-      pdf.fontSize(8).fillColor('#22302b')
-        .text('Description', 50, y + 7, { width: 270, lineBreak: false })
-        .text('Qty', 326, y + 7, { width: 44, align: 'right', lineBreak: false })
-        .text('Rate', 376, y + 7, { width: 78, align: 'right', lineBreak: false })
-        .text('Amount', 462, y + 7, { width: 82, align: 'right', lineBreak: false });
-      pdf.y = y + 28;
-    };
-
-    addLetterhead();
-    pdf.fontSize(19).fillColor('#22302b')
-      .text(data.type === 'invoice' ? 'INVOICE'
-        : data.type === 'quotation' ? 'QUOTATION'
-          : data.type === 'srs' ? 'SOFTWARE REQUIREMENTS SPECIFICATION' : data.title.toUpperCase());
-    pdf.moveDown(0.35);
-    pdf.fontSize(9.5).fillColor('#6b766f');
-    if (data.number) pdf.text(`Document number: ${data.number}`);
-    pdf.text(`Date: ${documentDate(data.issueDate)}`);
-    if (data.clientName) pdf.text(`${data.type === 'srs' ? 'Prepared for' : 'Billed to'}: ${data.clientName}`);
-    if (data.clientEmail) pdf.text(`Email: ${data.clientEmail}`);
-    if (data.clientPhone) pdf.text(`Phone: ${data.clientPhone}`);
-    if (data.dueDate) pdf.text(`${data.type === 'quotation' ? 'Valid until' : 'Due date'}: ${documentDate(data.dueDate)}`);
-    pdf.moveDown(0.8);
-
-    if (data.type === 'invoice' || data.type === 'quotation') {
-      if (data.title) {
-        pdf.fontSize(12).fillColor('#22302b').text(data.title);
-        pdf.moveDown(0.35);
-      }
-      rowHeader();
-      for (const item of data.items) {
-        const descriptionHeight = pdf.heightOfString(item.description, { width: 270, fontSize: 9, lineGap: 1 });
-        const rowHeight = Math.max(27, descriptionHeight + 12);
-        ensureRoom(pdf, rowHeight + 8, rowHeader);
-        const y = pdf.y;
-        pdf.fontSize(9).fillColor('#22302b')
-          .text(item.description, 50, y + 5, { width: 270, lineGap: 1 })
-          .text(String(item.quantity), 326, y + 5, { width: 44, align: 'right' })
-          .text(documentMoney(item.rate), 376, y + 5, { width: 78, align: 'right' })
-          .text(documentMoney(item.lineTotal), 462, y + 5, { width: 82, align: 'right' });
-        pdf.moveTo(44, y + rowHeight).lineTo(551, y + rowHeight).lineWidth(0.5).strokeColor('#e2ddd0').stroke();
-        pdf.y = y + rowHeight + 5;
-      }
-      ensureRoom(pdf, 72);
-      pdf.moveDown(0.25).fontSize(9).fillColor('#22302b')
-        .text(`Subtotal: ${documentMoney(data.subtotal)}`, 330, pdf.y, { width: 215, align: 'right' });
-      pdf.y += 16;
-      if (data.taxRate === null) {
-        pdf.fontSize(8).fillColor('#6b766f').text('Tax rate not specified', 330, pdf.y, { width: 215, align: 'right' });
-        pdf.y += 14;
-      } else {
-        pdf.fontSize(9).fillColor('#22302b')
-          .text(`Tax (${data.taxRate.toFixed(2)}%): ${documentMoney(data.taxAmount)}`, 330, pdf.y, { width: 215, align: 'right' });
-        pdf.y += 16;
-      }
-      pdf.fontSize(12).fillColor('#2556a6').text(`Total: ${documentMoney(data.total)}`, 330, pdf.y, { width: 215, align: 'right' });
-      pdf.y += 20;
-      section(data.type === 'invoice' ? 'Payment terms and notes' : 'Quotation terms and notes', data.terms);
-    } else if (data.type === 'srs') {
-      pdf.fontSize(12).fillColor('#22302b').text(data.projectName || data.title);
-      if (data.version) pdf.fontSize(9).fillColor('#6b766f').text(`Version: ${data.version}`);
-      section('Overview', data.summary);
-      section('Scope', data.scope);
-      section('Requirements', data.requirements);
-      section('Acceptance criteria', data.acceptanceCriteria);
-    } else {
-      section(data.title, data.body);
-    }
-
-    pdf.end();
+function wordMetaParagraph(label, value) {
+  if (!value) return null;
+  return new Paragraph({
+    children: [
+      new TextRun({ text: `${label}: `, bold: true, color: '53657A', size: 19 }),
+      new TextRun({ text: String(value), color: '233247', size: 19 })
+    ],
+    spacing: { after: 80 }
   });
+}
+
+function wordSectionHeading(value) {
+  return new Paragraph({
+    children: [new TextRun({ text: value, bold: true, color: '245A92', size: 23 })],
+    spacing: { before: 220, after: 90 }
+  });
+}
+
+function wordTableCell(value, options = {}) {
+  return new TableCell({
+    children: [new Paragraph({
+      children: [new TextRun({
+        text: String(value ?? ''),
+        bold: Boolean(options.bold),
+        color: options.bold ? '173F72' : '233247',
+        size: 18
+      })],
+      alignment: options.alignment,
+      spacing: { after: 0 }
+    })]
+  });
+}
+
+function wordLineItemsTable(data) {
+  const header = ['Description', 'Qty', 'Rate (INR)', 'Amount (INR)'];
+  const rows = [new TableRow({ children: header.map((text, index) => wordTableCell(text, {
+    bold: true,
+    alignment: index === 0 ? AlignmentType.LEFT : AlignmentType.RIGHT
+  })) })];
+  data.items.forEach(item => {
+    const lineTotal = Math.round(item.quantity * item.rate * 100) / 100;
+    rows.push(new TableRow({ children: [
+      wordTableCell(item.description),
+      wordTableCell(String(item.quantity), { alignment: AlignmentType.RIGHT }),
+      wordTableCell(documentMoney(item.rate), { alignment: AlignmentType.RIGHT }),
+      wordTableCell(documentMoney(lineTotal), { alignment: AlignmentType.RIGHT })
+    ] }));
+  });
+  return new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } });
+}
+
+async function generateDocumentDocx(data) {
+  const children = [
+    wordTextParagraph('AIRAVATA TECHNOLOGIES', { bold: true, color: '18814A', size: 22, after: 70 }),
+    wordTextParagraph('We Create · Innovate · Elevate', { color: '6B7788', size: 16, after: 300 }),
+    wordTextParagraph(data.type === 'invoice' ? 'INVOICE'
+      : data.type === 'quotation' ? 'QUOTATION'
+        : data.type === 'srs' ? 'SOFTWARE REQUIREMENTS SPECIFICATION' : data.title.toUpperCase(),
+    { bold: true, color: '173F72', size: 34, after: 140 })
+  ];
+  if (data.type !== 'invoice' && data.type !== 'quotation' && data.type !== 'srs') {
+    children.push(wordTextParagraph(data.title, { bold: true, size: 26, after: 180 }));
+  }
+  [
+    wordMetaParagraph('Document number', data.number),
+    wordMetaParagraph('Date', documentDate(data.issueDate)),
+    wordMetaParagraph(data.type === 'srs' ? 'Prepared for' : 'Billed to', data.clientName),
+    wordMetaParagraph('Email', data.clientEmail),
+    wordMetaParagraph('Phone', data.clientPhone),
+    wordMetaParagraph(data.type === 'quotation' ? 'Valid until' : 'Due date', data.dueDate ? documentDate(data.dueDate) : '')
+  ].filter(Boolean).forEach(paragraph => children.push(paragraph));
+  children.push(wordTextParagraph('', { size: 8, after: 120 }));
+
+  if (data.type === 'invoice' || data.type === 'quotation') {
+    children.push(wordTextParagraph(data.title, { bold: true, size: 24, after: 140 }));
+    children.push(wordLineItemsTable(data));
+    children.push(wordTextParagraph(`Subtotal: ${documentMoney(data.subtotal)}`, { alignment: AlignmentType.RIGHT, after: 70 }));
+    if (data.taxRate === null) children.push(wordTextParagraph('Tax rate not specified', { alignment: AlignmentType.RIGHT, color: '6B7788', size: 17, after: 70 }));
+    else children.push(wordTextParagraph(`Tax (${data.taxRate.toFixed(2)}%): ${documentMoney(data.taxAmount)}`, { alignment: AlignmentType.RIGHT, after: 70 }));
+    children.push(wordTextParagraph(`Total: ${documentMoney(data.total)}`, { bold: true, color: '245A92', size: 25, alignment: AlignmentType.RIGHT, after: 200 }));
+    if (data.terms) {
+      children.push(wordSectionHeading(data.type === 'invoice' ? 'Payment terms and notes' : 'Quotation terms and notes'));
+      data.terms.split(/\r?\n/).forEach(line => children.push(wordTextParagraph(line)));
+    }
+  } else if (data.type === 'srs') {
+    children.push(wordTextParagraph(data.projectName || data.title, { bold: true, size: 25, after: 80 }));
+    if (data.version) children.push(wordMetaParagraph('Version', data.version));
+    [
+      ['Overview', data.summary],
+      ['Scope', data.scope],
+      ['Requirements', data.requirements],
+      ['Acceptance criteria', data.acceptanceCriteria]
+    ].forEach(([heading, text]) => {
+      if (!text) return;
+      children.push(wordSectionHeading(heading));
+      text.split(/\r?\n/).forEach(line => children.push(wordTextParagraph(line)));
+    });
+  } else {
+    children.push(wordSectionHeading(data.title));
+    data.body.split(/\r?\n/).forEach(line => children.push(wordTextParagraph(line)));
+  }
+
+  const document = new WordDocument({
+    creator: 'Airavata Management Software',
+    title: data.title,
+    description: `${data.type} document${data.number ? ` · ${data.number}` : ''}`,
+    sections: [{
+      properties: {
+        page: {
+          size: { width: 11906, height: 16838 },
+          margin: { top: 900, right: 900, bottom: 900, left: 900 }
+        }
+      },
+      children
+    }]
+  });
+  return Packer.toBuffer(document);
 }
 
 function constantTimeTextEqual(left, right) {
@@ -1821,13 +1866,13 @@ app.delete('/api/documents/:id', async (req, res, next) => {
   const index = store.documents.findIndex(item => item.id === req.params.id);
   if (index < 0) return res.status(404).json({ error: 'Document not found.' });
   const [record] = store.documents.splice(index, 1);
-  const storedFile = await findPdfFile(record);
+  const storedFile = await findDocumentFile(record);
   try {
     logPermanentDeletion(store, 'document', record.id, record.title, record.amount,
-      [record.number, record.clientName, record.source === 'uploaded' ? 'Uploaded PDF' : 'Generated PDF'].filter(Boolean).join(' · '));
+      [record.number, record.clientName, record.source === 'uploaded' ? 'Uploaded PDF' : documentIsDocx(record) ? 'Generated Word document' : 'Generated PDF'].filter(Boolean).join(' · '));
     await save(store, false);
     if (storedFile) await deletePdfFile(storedFile._id).catch(() => {
-      process.stderr.write('A deleted document PDF could not be cleaned up from MongoDB.\n');
+      process.stderr.write('A deleted document file could not be cleaned up from MongoDB.\n');
     });
     res.status(204).end();
   } catch (error) {
@@ -1841,32 +1886,25 @@ app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, r
   if (!record) return res.status(404).json({ error: 'Document not found.' });
   const originalRecord = structuredClone(record);
   const previousFileId = record.fileId;
-
   const replacement = req.file;
-  if (replacement && replacement.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
-    return res.status(400).json({ error: 'Replacement file must be a valid PDF.' });
-  }
-  const tempFile = path.join(documentsFolder, `${record.id}.${randomUUID()}.tmp.pdf`);
   let regenerateData = null;
   if (record.source === 'generated' && req.body.metadataOnly !== 'true') {
     const parsed = buildDocumentData(req.body, store);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     regenerateData = parsed.data;
-    if (replacement) return res.status(400).json({ error: 'A generated PDF is regenerated from its document fields; do not upload a replacement file.' });
-    try {
-      await generateDocumentPdf(regenerateData, tempFile);
-    } catch (error) {
-      if (existsSync(tempFile)) unlinkSync(tempFile);
-      return next(error);
-    }
+    if (replacement) return res.status(400).json({ error: 'A generated Word document is rebuilt from its document fields; do not upload a replacement file.' });
     Object.assign(record, {
       type: regenerateData.type, title: regenerateData.title, number: regenerateData.number,
       clientId: regenerateData.clientId, clientName: regenerateData.clientName,
       issueDate: regenerateData.issueDate, amount: regenerateData.amount, note: '',
-      originalName: safeOriginalName(`${regenerateData.number || regenerateData.title}.pdf`),
+      originalName: safeOriginalName(`${regenerateData.number || regenerateData.title}.docx`),
+      fileType: 'docx',
       sourceData: documentSourceData(regenerateData)
     });
   } else {
+    if (replacement && replacement.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      return res.status(400).json({ error: 'Replacement file must be a valid PDF.' });
+    }
     const title = cleanDocumentText(req.body.title, 180);
     const number = cleanDocumentText(req.body.number, 100);
     const clientId = typeof req.body.clientId === 'string' && req.body.clientId ? req.body.clientId : null;
@@ -1884,30 +1922,33 @@ app.put('/api/documents/:id', pdfUpload.single('replacementFile'), async (req, r
       clientName: client ? client.name : cleanDocumentText(req.body.clientName, 180),
       issueDate, amount, note
     });
-    if (replacement) record.originalName = safeOriginalName(replacement.originalname);
+    if (replacement) {
+      record.originalName = safeOriginalName(replacement.originalname);
+      record.fileType = 'pdf';
+    }
   }
   if (!validDocument(record)) {
-    if (existsSync(tempFile)) unlinkSync(tempFile);
     return res.status(400).json({ error: 'The updated document details are invalid.' });
   }
 
   let nextFileId = null;
   try {
-    if (regenerateData || replacement) {
-      const content = replacement ? replacement.buffer : readFileSync(tempFile);
-      nextFileId = await uploadPdf(record.id, content);
+    if (regenerateData) {
+      nextFileId = await uploadDocx(record.id, await generateDocumentDocx(regenerateData));
+      record.fileType = 'docx';
+    } else if (replacement) {
+      nextFileId = await uploadPdf(record.id, replacement.buffer);
       record.fileId = String(nextFileId);
     }
+    if (nextFileId) record.fileId = String(nextFileId);
     await save(store, false);
     if (nextFileId && previousFileId) await deletePdfFile(previousFileId).catch(() => {
-      process.stderr.write('A replaced document PDF could not be cleaned up from MongoDB.\n');
+      process.stderr.write('A replaced document file could not be cleaned up from MongoDB.\n');
     });
-    if (existsSync(tempFile)) unlinkSync(tempFile);
     res.json(record);
   } catch (error) {
     Object.assign(record, originalRecord);
     if (nextFileId) await deletePdfFile(nextFileId).catch(() => {});
-    if (existsSync(tempFile)) unlinkSync(tempFile);
     next(error);
   }
 });
@@ -1917,28 +1958,24 @@ app.post('/api/documents/generate', async (req, res, next) => {
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const data = parsed.data;
   const id = randomUUID();
-  const outputFile = path.join(documentsFolder, `${id}.pdf`);
   const record = {
     id, type: data.type, title: data.title, number: data.number,
     clientId: data.clientId, clientName: data.clientName,
     issueDate: data.issueDate, amount: data.amount, note: '',
-    source: 'generated', originalName: safeOriginalName(`${data.number || data.title}.pdf`),
+    source: 'generated', originalName: safeOriginalName(`${data.number || data.title}.docx`), fileType: 'docx',
     createdAt: new Date().toISOString(), sourceData: documentSourceData(data), demo: false
   };
   if (data.type === 'srs') data.clientEmail = data.clientId ? store.clients.find(item => item.id === data.clientId)?.email || '' : '';
   let fileId = null;
   try {
-    await generateDocumentPdf(data, outputFile);
-    fileId = await uploadPdf(id, readFileSync(outputFile));
+    fileId = await uploadDocx(id, await generateDocumentDocx(data));
     record.fileId = String(fileId);
     const latestStore = readStore();
     latestStore.documents.unshift(record);
     await save(latestStore, false);
-    if (existsSync(outputFile)) unlinkSync(outputFile);
     res.status(201).json(record);
   } catch (error) {
     if (fileId) await deletePdfFile(fileId).catch(() => {});
-    if (existsSync(outputFile)) unlinkSync(outputFile);
     next(error);
   }
 });
@@ -1964,7 +2001,7 @@ app.post('/api/documents/upload', pdfUpload.single('file'), async (req, res, nex
   const id = randomUUID();
   const record = {
     id, type: 'invoice', title, number, clientId, clientName: client ? client.name : cleanDocumentText(req.body.clientName, 180),
-    issueDate, amount, note, source: 'uploaded', originalName, createdAt: new Date().toISOString(), demo: false
+    issueDate, amount, note, source: 'uploaded', originalName, fileType: 'pdf', createdAt: new Date().toISOString(), demo: false
   };
   let fileId = null;
   try {
@@ -1979,13 +2016,33 @@ app.post('/api/documents/upload', pdfUpload.single('file'), async (req, res, nex
   }
 });
 app.get('/api/documents/:id/file', async (req, res, next) => {
-  const document = readStore().documents.find(item => item.id === req.params.id);
+  const store = readStore();
+  const document = store.documents.find(item => item.id === req.params.id);
   if (!document) return res.status(404).json({ error: 'Document not found.' });
   try {
-    const fileRef = await findPdfFile(document);
+    if (generatedDocumentHasSource(document) && !documentIsDocx(document)) {
+      const sourceData = { ...document.sourceData };
+      if (sourceData.clientId && !store.clients.some(client => client.id === sourceData.clientId)) sourceData.clientId = null;
+      const parsed = buildDocumentData(sourceData, store);
+      if (parsed.error) return res.status(409).json({ error: 'This older document cannot be converted to Word until its source fields are corrected.' });
+      const content = await generateDocumentDocx(parsed.data);
+      const fileName = documentDownloadName(document, 'docx');
+      res.set({
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Disposition': `attachment; filename="${fileName}"`,
+        'Content-Length': String(content.length),
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      return res.end(content);
+    }
+    const fileRef = await findDocumentFile(document);
     if (!fileRef) return res.status(404).json({ error: 'The stored document file is missing.' });
+    const isWord = documentIsDocx(document);
     res.set({
-      'Content-Type': 'application/pdf',
+      'Content-Type': isWord
+        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        : 'application/pdf',
       'Content-Disposition': `attachment; filename="${safeOriginalName(document.originalName)}"`,
       'Content-Length': String(fileRef.length),
       'Cache-Control': 'private, no-store',
@@ -2005,8 +2062,9 @@ app.get('/api/documents/:id/file', async (req, res, next) => {
 app.get('/api/documents/:id/preview', async (req, res, next) => {
   const document = readStore().documents.find(item => item.id === req.params.id);
   if (!document) return res.status(404).json({ error: 'Document not found.' });
+  if (documentIsDocx(document)) return res.status(415).json({ error: 'Word documents are previewed inside Invoice Management.' });
   try {
-    const fileRef = await findPdfFile(document);
+    const fileRef = await findDocumentFile(document);
     if (!fileRef) return res.status(404).json({ error: 'The stored document file is missing.' });
     res.set({
       'Content-Type': 'application/pdf',
@@ -2048,8 +2106,8 @@ async function startServer() {
   currentStore = normalizeStore(persisted.state);
   if (taskUserMigrationNeeded) await save(currentStore);
   for (const record of currentStore.documents) {
-    if (!await findPdfFile(record)) {
-      throw new Error('A saved PDF is missing from MongoDB. Restore the migration data before starting the app.');
+    if (!await findDocumentFile(record) && !generatedDocumentHasSource(record)) {
+      throw new Error('A saved document file is missing from MongoDB. Restore the migration data before starting the app.');
     }
   }
 

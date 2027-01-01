@@ -197,6 +197,32 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .document-list-head h2{margin:0}
 .document-link{display:inline-block;text-decoration:none;font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 9px;white-space:nowrap}
 .document-link:hover{border-color:var(--blue);color:var(--blue)}
+.document-editor-hint{margin:-6px 0 16px;color:var(--muted);font-size:12px}
+.document-preview-panel{margin:0 0 16px}
+.document-preview-toolbar,.document-preview-actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.document-preview-toolbar h2{margin:4px 0 0;font-size:19px}
+.document-preview-kind{color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.document-preview-page{width:min(100%,820px);min-height:600px;margin:18px auto;padding:54px 62px;background:#fff;border:1px solid var(--line);box-shadow:0 6px 24px #20334a0d}
+.document-preview-brand{padding-bottom:9px;border-bottom:3px solid var(--brand-green);color:#16834a;font-size:12px;font-weight:800;letter-spacing:.08em}
+.document-preview-heading{margin:24px 0 14px;color:#173f72;font-size:25px}
+.document-preview-title{margin:0 0 17px;font-size:19px}
+.document-preview-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px;margin-bottom:24px}
+.document-preview-meta p{margin:0;font-size:12px;overflow-wrap:anywhere}
+.document-preview-meta strong{color:#53657a}
+.document-preview-section{margin:20px 0}
+.document-preview-section h3{margin:0 0 7px;color:#245a92;font-size:14px}
+.document-preview-section p{margin:0;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.document-preview-table{width:100%;border-collapse:collapse;margin:14px 0}
+.document-preview-table th,.document-preview-table td{padding:9px 8px;border-bottom:1px solid var(--line);font-size:12px;text-align:left;vertical-align:top}
+.document-preview-table th{background:#eef4fb;color:#405269;font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+.document-preview-table .number{text-align:right;white-space:nowrap}
+.document-preview-totals{display:grid;justify-content:end;gap:6px;margin:12px 0 22px;text-align:right}
+.document-preview-totals p{margin:0;font-size:12px}
+.document-preview-totals strong{color:#245a92;font-size:17px}
+.document-preview-iframe{display:block;width:100%;height:72vh;min-height:500px;border:0;background:#f4f7fb}
+.document-preview-actions{padding-top:14px;border-top:1px solid var(--line)}
+.document-preview-actions p{margin:0;color:var(--muted);font-size:12px}
+.document-preview-actions>div{display:flex;align-items:center;gap:8px}
 .doc-filter{font:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink)}
 .source-label{color:var(--muted);font-size:12px}
 .reminder-form-grid,.reminder-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
@@ -436,8 +462,18 @@ td.note{color:#344256}
 .task-note-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
 .task-users-panel{margin-bottom:16px;padding:18px}
 .task-users-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.task-users-heading h2{margin:0;font-size:17px}
-.task-users-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.task-users-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:2px;border:0;border-radius:8px;background:transparent;color:var(--ink);text-align:left;cursor:pointer}
+.task-users-toggle:hover{background:#f7f9fc}
+.task-users-toggle:focus-visible{outline:3px solid #6da9ed;outline-offset:2px}
+.task-users-toggle>svg{width:18px;height:18px;flex:none;color:var(--muted);transition:transform .15s ease}
+.task-users-toggle[aria-expanded=true]>svg{transform:rotate(90deg)}
+.task-users-toggle-copy{display:block;min-width:0}
+.task-users-title{display:block;font-size:17px;font-weight:700}
+.task-users-count{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:999px;background:#edf4ff;color:#315d9a;font-size:11px;font-weight:700;vertical-align:2px}
+.task-users-subtitle{display:block;margin-top:3px;color:var(--muted);font-size:12px}
+.task-users-content[hidden]{display:none}
+.task-users-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.task-users-toolbar p{margin:0;color:var(--muted);font-size:12px}
 .task-user-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .task-user-form[hidden]{display:none}
 .task-user-form .client-form-actions{margin:0}
@@ -663,6 +699,7 @@ td.note{color:#344256}
   .task-user-form{grid-template-columns:1fr}
   .task-users-grid{grid-template-columns:1fr}
   .task-note-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .task-users-toolbar{align-items:flex-start;flex-direction:column}
   .task-note-toolbar label:first-child{grid-column:1/-1}
   .task-note-toolbar .page-button{width:100%}
   .task-note-grid{grid-template-columns:1fr}
@@ -689,6 +726,9 @@ td.note{color:#344256}
   .ledger-filter-controls{grid-template-columns:1fr}
   .ledger-search-label,.ledger-filter-note,.ledger-filter-controls .ledger-filter-reset{grid-column:auto}
   .ledger-filter-controls .ledger-filter-reset{width:100%}
+  .document-preview-page{min-height:460px;padding:28px 20px}
+  .document-preview-toolbar,.document-preview-actions{align-items:flex-start;flex-direction:column}
+  .document-preview-actions>div{width:100%;flex-wrap:wrap}
   .app.sidebar-collapsed nav{max-height:78px;padding:9px 12px;overflow:hidden}
   .app.sidebar-collapsed nav .brand{align-items:center;flex-direction:row;gap:9px;padding:0 4px;margin:0}
   .app.sidebar-collapsed nav .brand:after{display:none}
@@ -849,7 +889,7 @@ td.note{color:#344256}
         <div id="analytics-invoice-summary" class="analytics-stat-list"></div>
       </section>
       <section class="card analytics-panel">
-        <h2>Invoice documents</h2><p class="analytics-panel-subtitle">PDF records created or uploaded in this period.</p>
+        <h2>Invoice documents</h2><p class="analytics-panel-subtitle">Documents generated or uploaded in this period.</p>
         <div id="analytics-documents-summary" class="analytics-stat-list"></div>
       </section>
       <section class="card analytics-panel">
@@ -870,15 +910,20 @@ td.note{color:#344256}
     <p class="msg" id="note-message" role="status" aria-live="polite"></p>
     <div class="card task-users-panel">
       <div class="task-users-heading">
-        <div><h2>Users</h2><p>Assign tasks to one user or share them with all users.</p></div>
-        <button class="page-button" id="task-user-add" type="button">Add user</button>
+        <button class="task-users-toggle" id="task-users-toggle" type="button" aria-expanded="false" aria-controls="task-users-content">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          <span class="task-users-toggle-copy"><span class="task-users-title">Users <span class="task-users-count" id="task-users-count">Loading…</span></span><span class="task-users-subtitle">Open to manage task users</span></span>
+        </button>
       </div>
-      <p class="msg" id="task-user-message" role="status" aria-live="polite"></p>
-      <form id="task-user-form" class="task-user-form" hidden>
-        <label>User name<input name="name" maxlength="80" required autocomplete="off" placeholder="Enter a name"></label>
-        <div class="client-form-actions"><button class="page-button" id="task-user-cancel" type="button">Cancel</button><button class="btn g" id="task-user-save" type="submit">Save user</button></div>
-      </form>
-      <div id="task-users-list" class="task-users-grid"></div>
+      <div class="task-users-content" id="task-users-content" hidden>
+        <div class="task-users-toolbar"><p>Assign tasks to one user or share them with all users.</p><button class="page-button" id="task-user-add" type="button">Add user</button></div>
+        <p class="msg" id="task-user-message" role="status" aria-live="polite"></p>
+        <form id="task-user-form" class="task-user-form" hidden>
+          <label>User name<input name="name" maxlength="80" required autocomplete="off" placeholder="Enter a name"></label>
+          <div class="client-form-actions"><button class="page-button" id="task-user-cancel" type="button">Cancel</button><button class="btn g" id="task-user-save" type="submit">Save user</button></div>
+        </form>
+        <div id="task-users-list" class="task-users-grid"></div>
+      </div>
     </div>
     <form id="note-form" class="card task-note-form" hidden>
       <h2 class="wide" id="note-form-title">Add a task or note</h2>
@@ -1109,7 +1154,8 @@ td.note{color:#344256}
     <div class="section-heading"><h1>Invoice Management</h1></div>
     <p class="msg" id="document-message" role="status" aria-live="polite"></p>
     <div class="card document-card">
-      <h2 id="document-form-heading">Generate a document</h2>
+      <h2 id="document-form-heading">Generate a Word document</h2>
+      <p class="document-editor-hint">Generated documents are saved as editable Word files. View them here and edit their fields on this page; uploaded PDF invoices remain PDFs.</p>
       <form id="document-form" class="client-form-grid">
         <label>Document type<select name="type" id="document-type"><option value="invoice">Invoice</option><option value="quotation">Quotation</option><option value="srs">SRS</option><option value="other">Other document</option></select></label>
         <label>Document title<input name="title" maxlength="180" required placeholder="Example: Website development"></label>
@@ -1135,11 +1181,22 @@ td.note{color:#344256}
         <div class="wide" id="document-other-fields" hidden>
           <label>Document content<textarea name="body" maxlength="30000" placeholder="Enter the content for this document"></textarea></label>
         </div>
-        <div class="client-form-actions"><button class="btn g" id="document-generate" type="submit">Generate PDF</button><button class="page-button" id="document-cancel-edit" type="button" hidden>Cancel edit</button></div>
+        <div class="client-form-actions"><button class="btn g" id="document-generate" type="submit">Generate Word document</button><button class="page-button" id="document-cancel-edit" type="button" hidden>Cancel edit</button></div>
       </form>
     </div>
+    <section class="card document-preview-panel" id="document-preview-panel" aria-labelledby="document-preview-title" hidden>
+      <div class="document-preview-toolbar">
+        <div><span class="document-preview-kind" id="document-preview-kind">Word document</span><h2 id="document-preview-title"></h2></div>
+        <button class="page-button" id="document-preview-close" type="button">Close preview</button>
+      </div>
+      <div class="document-preview-page" id="document-preview-page"></div>
+      <div class="document-preview-actions">
+        <p id="document-preview-note">Edit the document fields on this page to update the Word file.</p>
+        <div><button class="page-button" id="document-preview-edit" type="button">Edit in page</button><a class="btn g" id="document-preview-download" href="#">Download Word</a></div>
+      </div>
+    </section>
     <div class="card document-card">
-      <h2>Upload an old invoice</h2>
+      <h2>Upload an old PDF invoice</h2>
       <form id="document-upload-form" class="client-form-grid">
         <label>Invoice title<input name="title" maxlength="180" required placeholder="Example: April 2026 invoice"></label>
         <label>Saved client<select name="clientId" class="document-client-select"><option value="">Enter client manually</option></select></label>
@@ -1996,6 +2053,92 @@ function renderClientInvoices(client){
   addPagination(box,"clientInvoices",rows.length);
 }
 function documentTypeLabel(type){return({invoice:"Invoice",quotation:"Quotation",srs:"SRS",other:"Other"})[type]||"Document"}
+function documentUsesWord(record){return record.fileType==="docx"||(record.source==="generated"&&Boolean(record.sourceData))}
+function addDocumentPreviewMeta(container,label,value){
+  if(!value)return;
+  var line=el("p"),strong=el("strong","",label+": "),text=el("span","",String(value));
+  line.append(strong,text);container.appendChild(line);
+}
+function addDocumentPreviewSection(container,heading,value){
+  if(!String(value||"").trim())return;
+  var section=el("section","document-preview-section");
+  section.append(el("h3","",heading),el("p","",value));container.appendChild(section);
+}
+function renderDocumentPreview(record){
+  var page=$("document-preview-page");page.textContent="";
+  var data=record.sourceData;
+  if(record.source!=="generated"||!data){
+    var iframe=document.createElement("iframe");
+    iframe.className="document-preview-iframe";iframe.title="PDF preview: "+record.title;
+    iframe.src="/api/documents/"+encodeURIComponent(record.id)+"/preview";
+    page.appendChild(iframe);return;
+  }
+  page.appendChild(el("div","document-preview-brand","AIRAVATA TECHNOLOGIES"));
+  var typeTitle=data.type==="invoice"?"INVOICE":data.type==="quotation"?"QUOTATION":data.type==="srs"?"SOFTWARE REQUIREMENTS SPECIFICATION":documentTypeLabel(data.type).toUpperCase();
+  page.appendChild(el("h1","document-preview-heading",typeTitle));
+  if(data.type==="other")page.appendChild(el("h2","document-preview-title",data.title||record.title));
+  else if(data.title)page.appendChild(el("h2","document-preview-title",data.title));
+  var metadata=el("div","document-preview-meta");
+  addDocumentPreviewMeta(metadata,"Document number",data.number||record.number);
+  addDocumentPreviewMeta(metadata,"Date",data.issueDate||record.issueDate?fmtDate(data.issueDate||record.issueDate):"");
+  addDocumentPreviewMeta(metadata,data.type==="srs"?"Prepared for":"Billed to",data.clientName||record.clientName);
+  var client=clients.find(function(item){return item.id===data.clientId});
+  addDocumentPreviewMeta(metadata,"Email",client&&client.email);
+  addDocumentPreviewMeta(metadata,"Phone",client&&client.phone);
+  addDocumentPreviewMeta(metadata,data.type==="quotation"?"Valid until":"Due date",data.dueDate?fmtDate(data.dueDate):"");
+  if(metadata.childNodes.length)page.appendChild(metadata);
+  if(data.type==="invoice"||data.type==="quotation"){
+    var table=document.createElement("table");table.className="document-preview-table";
+    var head=document.createElement("thead"),headerRow=document.createElement("tr");
+    ["Description","Qty","Rate (INR)","Amount (INR)"].forEach(function(label,index){
+      var cell=document.createElement("th");cell.textContent=label;if(index)cell.className="number";headerRow.appendChild(cell);
+    });
+    head.appendChild(headerRow);table.appendChild(head);
+    var body=document.createElement("tbody"),subtotalCents=0;
+    (data.items||[]).forEach(function(item){
+      var lineCents=Math.round(Number(item.quantity)*Number(item.rate)*100);subtotalCents+=lineCents;
+      var row=document.createElement("tr");
+      [item.description,String(item.quantity),money(item.rate),money(lineCents/100)].forEach(function(value,index){
+        var cell=document.createElement("td");cell.textContent=String(value==null?"":value);if(index)cell.className="number";row.appendChild(cell);
+      });
+      body.appendChild(row);
+    });
+    table.appendChild(body);page.appendChild(table);
+    var subtotal=subtotalCents/100,taxRate=data.taxRate==null?null:Number(data.taxRate),taxAmount=taxRate==null?0:Math.round(subtotalCents*taxRate/100)/100;
+    var totals=el("div","document-preview-totals");
+    totals.appendChild(el("p","", "Subtotal: "+money(subtotal)));
+    totals.appendChild(el("p","",taxRate==null?"Tax rate not specified":"Tax ("+taxRate.toFixed(2)+"%): "+money(taxAmount)));
+    totals.appendChild(el("p","","Total: "));
+    totals.lastChild.appendChild(el("strong","",money(subtotal+taxAmount)));page.appendChild(totals);
+    addDocumentPreviewSection(page,data.type==="invoice"?"Payment terms and notes":"Quotation terms and notes",data.terms);
+  }else if(data.type==="srs"){
+    addDocumentPreviewSection(page,"Project",data.projectName||data.title);
+    addDocumentPreviewSection(page,"Version",data.version);
+    addDocumentPreviewSection(page,"Overview",data.summary);
+    addDocumentPreviewSection(page,"Scope",data.scope);
+    addDocumentPreviewSection(page,"Requirements",data.requirements);
+    addDocumentPreviewSection(page,"Acceptance criteria",data.acceptanceCriteria);
+  }else{
+    addDocumentPreviewSection(page,data.title||"Document content",data.body);
+  }
+}
+var currentDocumentPreviewId=null;
+function closeDocumentPreview(){
+  $("document-preview-panel").hidden=true;currentDocumentPreviewId=null;
+}
+function openDocumentPreview(record){
+  currentDocumentPreviewId=record.id;
+  $("document-preview-title").textContent=record.title;
+  $("document-preview-kind").textContent=documentUsesWord(record)?"Editable Word document":"Uploaded PDF";
+  $("document-preview-note").textContent=documentUsesWord(record)
+    ?"Review this document here, edit its fields on this page, or download the Word file."
+    :"This uploaded PDF is viewable here. Edit its saved details on this page; the PDF itself remains unchanged.";
+  $("document-preview-edit").textContent=record.source==="generated"&&record.sourceData?"Edit in page":"Edit details";
+  $("document-preview-download").href="/api/documents/"+encodeURIComponent(record.id)+"/file";
+  $("document-preview-download").textContent=documentUsesWord(record)?"Download Word":"Download PDF";
+  renderDocumentPreview(record);$("document-preview-panel").hidden=false;
+  $("document-preview-panel").scrollIntoView({behavior:"smooth",block:"start"});
+}
 function fillDocumentClientOptions(){
   document.querySelectorAll(".document-client-select").forEach(function(select){
     var value=select.value;select.textContent="";
@@ -2008,14 +2151,14 @@ function renderDocuments(){
   fillDocumentClientOptions();
   var box=$("documents-list"),filter=$("document-filter").value;
   var rows=documents.filter(function(item){return filter==="all"||item.type===filter});
-  if(!rows.length)return empty(box,documents.length?"No documents match this filter.":"No documents yet. Generate a PDF or upload an old invoice.");
+  if(!rows.length)return empty(box,documents.length?"No documents match this filter.":"No documents yet. Generate a Word document or upload an old PDF invoice.");
   table(box,rows,[{h:"Type",cell:function(td,d){td.appendChild(el("span","pill "+(d.type==="invoice"?"g":d.type==="quotation"?"b":""),documentTypeLabel(d.type)));if(d.demo)td.appendChild(el("span","source-label"," · SAMPLE"))}},
     {h:"Title / reference",cls:"note",cell:function(td,d){td.textContent=d.title+(d.number?" · "+d.number:"")}},
     {h:"Client",cell:function(td,d){td.textContent=d.clientName||"—"}},
     {h:"Date",cell:function(td,d){td.textContent=d.issueDate?fmtDate(d.issueDate):fmtDate(d.createdAt.slice(0,10))}},
     {h:"Amount",num:true,cell:function(td,d){td.textContent=d.amount==null?"—":money(d.amount)}},
     {h:"Source",cell:function(td,d){td.appendChild(el("span","source-label",d.source==="uploaded"?"Uploaded":"Generated"))}},
-    {h:"Actions",num:true,cell:function(td,d){var view=el("a","document-link","View"),a=el("a","document-link","Download PDF"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.href="/api/documents/"+encodeURIComponent(d.id)+"/preview";view.target="_blank";view.rel="noopener noreferrer";view.setAttribute("aria-label","View "+d.title);a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title);edit.type=remove.type="button";edit.addEventListener("click",function(){editDocument(d)});remove.addEventListener("click",function(){deleteDocument(d,remove)});td.append(view,a,edit,remove)}}
+    {h:"Actions",num:true,cell:function(td,d){var view=el("button","document-link","View"),a=el("a","document-link",documentUsesWord(d)?"Download Word":"Download PDF"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.setAttribute("aria-label","View "+d.title+" in Invoice Management");view.addEventListener("click",function(){openDocumentPreview(d)});a.href="/api/documents/"+encodeURIComponent(d.id)+"/file";a.setAttribute("aria-label","Download "+d.title+(documentUsesWord(d)?" as Word":" as PDF"));edit.addEventListener("click",function(){editDocument(d)});remove.addEventListener("click",function(){deleteDocument(d,remove)});td.append(view,a,edit,remove)}}
   ]);
 }
 function localTimeZone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata"}catch(_){return"Asia/Kolkata"}}
@@ -2291,6 +2434,7 @@ function renderTaskUserControls(){
 }
 function renderTaskUsers(){
   var box=$("task-users-list"),addButton=$("task-user-add");
+  $("task-users-count").textContent=loaded?taskUsers.length+" "+(taskUsers.length===1?"user":"users"):(loadError?"Unavailable":"Loading…");
   renderTaskUserControls();addButton.disabled=!loaded;box.textContent="";
   if(!loaded)return empty(box,loadError?"Users could not be loaded.":"Loading users…");
   if(!taskUsers.length)return empty(box,"No users yet. Add a user to assign tasks.");
@@ -2586,7 +2730,7 @@ function deleteCredential(item){
   },true);
 }
 function deleteDocument(record,button){
-  openDialog("Delete document permanently?","Delete “"+record.title+"” and its PDF? This cannot be undone. A short audit summary will remain.","Delete permanently",function(){
+  openDialog("Delete document permanently?","Delete “"+record.title+"” and its saved file? This cannot be undone. A short audit summary will remain.","Delete permanently",function(){
     button.disabled=true;
     return clientRequest("/api/documents/"+encodeURIComponent(record.id),{method:"DELETE"},"Could not delete document.")
       .then(refreshClientData).catch(function(error){button.disabled=false;throw error});
@@ -2594,9 +2738,10 @@ function deleteDocument(record,button){
 }
 function resetDocumentForm(){
   editingDocumentId=null;
+  closeDocumentPreview();
   var form=$("document-form");form.reset();form.elements.issueDate.value=today();
   $("document-items").textContent="";addDocumentItem();syncDocumentForm();
-  $("document-form-heading").textContent="Generate a document";$("document-generate").textContent="Generate PDF";$("document-cancel-edit").hidden=true;
+  $("document-form-heading").textContent="Generate a Word document";$("document-generate").textContent="Generate Word document";$("document-cancel-edit").hidden=true;
 }
 function resetDocumentMetadataForm(){
   metadataDocumentId=null;$("document-metadata-form").reset();$("document-metadata-form").hidden=true;
@@ -2622,8 +2767,8 @@ function editDocument(record){
     }else{
       $("document-items").textContent="";addDocumentItem();form.elements.body.value=data.body||"";
     }
-    syncDocumentForm();$("document-form-heading").textContent="Edit generated document";
-    $("document-generate").textContent="Save document changes";$("document-cancel-edit").hidden=false;
+    syncDocumentForm();$("document-form-heading").textContent="Edit generated Word document";
+    $("document-generate").textContent="Save Word changes";$("document-cancel-edit").hidden=false;
     form.scrollIntoView({behavior:"smooth",block:"start"});
     return;
   }
@@ -2813,11 +2958,11 @@ function generateDocument(form){
   var built=documentPayload(form);
   if(built.error)return openDialog("Check the document details",built.error,"Got it");
   var body=built.data,editing=Boolean(editingDocumentId);
-  openDialog(editing?"Save document changes?":"Generate this document?", (editing?"Update the ":"Create a ")+documentTypeLabel(body.type)+" PDF"+(body.number?" ("+body.number+")":"")+" for "+(body.clientName||body.title)+"?",editing?"Save changes":"Generate PDF",function(){
-    var button=$("document-generate");button.disabled=true;button.textContent=editing?"Saving…":"Generating…";
-    return clientRequest(editing?"/api/documents/"+encodeURIComponent(editingDocumentId):"/api/documents/generate",{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},editing?"Could not update document.":"Could not generate PDF.")
-      .then(function(){ $("document-message").textContent=editing?"Document details and PDF updated.":"PDF generated. It is listed under All documents."; $("document-message").className="msg ok";resetDocumentForm();return load()})
-      .finally(function(){button.disabled=false;button.textContent=editing&&!editingDocumentId?"Generate PDF":editing?"Save document changes":"Generate PDF"});
+  openDialog(editing?"Save document changes?":"Generate this document?", (editing?"Update the ":"Create a ")+documentTypeLabel(body.type)+" Word document"+(body.number?" ("+body.number+")":"")+" for "+(body.clientName||body.title)+"?",editing?"Save changes":"Generate Word document",function(){
+    var button=$("document-generate");button.disabled=true;button.textContent=editing?"Saving…":"Generating Word file…";
+    return clientRequest(editing?"/api/documents/"+encodeURIComponent(editingDocumentId):"/api/documents/generate",{method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)},editing?"Could not update document.":"Could not generate Word document.")
+      .then(function(){ $("document-message").textContent=editing?"Word document updated.":"Word document generated. It is listed under All documents."; $("document-message").className="msg ok";resetDocumentForm();return load()})
+      .finally(function(){button.disabled=false;button.textContent=editing&&!editingDocumentId?"Generate Word document":editing?"Save Word changes":"Generate Word document"});
   });
 }
 function saveDocumentMetadata(form){
@@ -3057,7 +3202,7 @@ function renderAnalytics(){
   var documentTypeTotals={invoice:0,quotation:0,srs:0,other:0};
   periodDocuments.forEach(function(document){documentTypeTotals[document.type]=(documentTypeTotals[document.type]||0)+1});
   analyticsStatRows($("analytics-documents-summary"),[
-    {label:"PDF records",value:String(periodDocuments.length),detail:"Known document amounts total "+money(analyticsSumCents(periodDocuments.filter(function(document){return document.amount!=null}),"amount")/100)},
+    {label:"Documents",value:String(periodDocuments.length),detail:"Known document amounts total "+money(analyticsSumCents(periodDocuments.filter(function(document){return document.amount!=null}),"amount")/100)},
     {label:"Invoices",value:String(documentTypeTotals.invoice)},
     {label:"Quotations",value:String(documentTypeTotals.quotation)},
     {label:"SRS / other",value:String(documentTypeTotals.srs+documentTypeTotals.other)}
@@ -4160,6 +4305,11 @@ $("document-upload-form").elements.clientId.addEventListener("change",function(e
   if(client)$("document-upload-form").elements.clientName.value=client.name;
 });
 $("document-form").addEventListener("submit",function(event){event.preventDefault();generateDocument(event.currentTarget)});
+$("document-preview-close").addEventListener("click",closeDocumentPreview);
+$("document-preview-edit").addEventListener("click",function(){
+  var record=documents.find(function(item){return item.id===currentDocumentPreviewId});
+  if(record)editDocument(record);
+});
 $("document-metadata-form").addEventListener("submit",function(event){event.preventDefault();saveDocumentMetadata(event.currentTarget)});
 $("document-edit-cancel").addEventListener("click",resetDocumentMetadataForm);
 $("document-metadata-form").elements.clientId.addEventListener("change",function(event){
@@ -4184,6 +4334,10 @@ $("notes-search").addEventListener("input",function(event){noteListState.search=
 $("notes-user-filter").addEventListener("change",function(event){noteListState.assignedTo=event.currentTarget.value;renderNotes()});
 $("notes-status-filter").addEventListener("change",function(event){noteListState.status=event.currentTarget.value;renderNotes()});
 $("notes-sort").addEventListener("change",function(event){noteListState.sort=event.currentTarget.value;renderNotes()});
+$("task-users-toggle").addEventListener("click",function(){
+  var expanded=this.getAttribute("aria-expanded")==="true";
+  this.setAttribute("aria-expanded",String(!expanded));$("task-users-content").hidden=expanded;
+});
 $("notes-filter-reset").addEventListener("click",function(){
   noteListState={search:"",assignedTo:"all",status:"all",sort:"oldest"};
   $("notes-search").value="";$("notes-user-filter").value="all";$("notes-status-filter").value="all";$("notes-sort").value="oldest";renderNotes();
