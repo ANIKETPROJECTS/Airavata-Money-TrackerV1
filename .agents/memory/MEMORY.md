@@ -1,1 +1,1 @@
-- [Money tracker scope](money-tracker-scope.md) — Keep the tracker plain JavaScript; MongoDB holds records and GridFS holds PDFs.
+- [Money tracker scope](money-tracker-scope.md) — Keep the tracker plain JavaScript; use MongoDB/GridFS and full-calendar-month range filters.

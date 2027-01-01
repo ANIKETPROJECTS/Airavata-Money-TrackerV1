@@ -20,6 +20,12 @@ Reminder behavior: date-only reminders alert on the next app open on or after th
 
 **How to apply:** Keep the date-only trigger on app open, offer explicit browser-push enrollment for timed reminders, and do not imply custom audio can play after the page is closed.
 
+Client tracking timeline: monitor both payment/renewal and expiry dates, mark dates within 7 days as Near, and keep their alerts in the in-app notification flow rather than browser push.
+
+**Why:** The user chose both date types and the seven-day window; browser push remains reserved for timed reminders.
+
+**How to apply:** Use the Asia/Kolkata calendar date for these date-only checks, and do not recreate an alert for the same client date after acknowledgement.
+
 Credentials vault: the user chose a separate vault password managed through Replit Secrets. Encrypt every credential field at rest, never include credential contents in logs or deletion summaries, and require a vault unlock before returning plaintext.
 
 **Why:** The user requested an additional password barrier for stored account, server, network, and database credentials.
@@ -31,3 +37,9 @@ Login sessions should last three days before expiry; keep the cookie and server-
 **Why:** The user said the previous login session expired too quickly and requested roughly two to three days.
 
 **How to apply:** Preserve a three-day maximum when changing session checks or cookies, without extending the vault unlock duration.
+
+Date-range filters use a separate month selector. Choosing a month sets the range from that month's first day through its last day; individual record-date fields stay date-only.
+
+**Why:** The user clarified that the prior month selector beside every date field was not the intended behavior.
+
+**How to apply:** Add month selection to range filters such as dashboard, ledger, and analytics ranges, and leave date-entry forms unchanged.

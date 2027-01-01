@@ -40,6 +40,19 @@ nav svg{width:18px;height:18px;flex-shrink:0}
 .login-form .btn{width:100%;margin-top:4px}
 .login-form .msg{min-height:20px;margin:0}
 main{flex:1;padding:32px clamp(16px,4vw,48px);max-width:none;min-width:0;height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 95% 7%,#dce9e3 0,transparent 34%),radial-gradient(ellipse at 80% 95%,#e7eaf1 0,transparent 38%),var(--bg)}
+.app-header{position:sticky;top:0;z-index:8;display:flex;justify-content:flex-end;align-items:center;min-height:44px;margin:-18px 0 10px;padding:4px 0;background:var(--bg)}
+.app-header-actions{display:flex;align-items:center;gap:10px}
+.header-icon-button{position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:12px;background:#fff;color:#526075;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.header-icon-button:hover{background:var(--blue-bg);border-color:#c8dcf4;color:var(--blue)}
+.header-icon-button:focus-visible,.header-profile-menu button:focus-visible{outline:3px solid #6da9ed;outline-offset:2px}
+.header-icon-button svg{width:20px;height:20px}
+.header-notification-badge{position:absolute;top:-6px;right:-7px;min-width:19px;height:19px;padding:0 5px;border:2px solid var(--bg);border-radius:999px;background:#e23737;color:#fff;font-size:10px;font-weight:750;line-height:15px;text-align:center}
+.header-profile-wrap{position:relative}
+.header-profile-menu{position:absolute;top:calc(100% + 9px);right:0;z-index:12;width:205px;padding:7px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px #172b4530}
+.header-profile-menu p{margin:5px 9px 7px;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.header-profile-menu button{display:flex;align-items:center;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.header-profile-menu button:hover{background:#f2f6fb}
+.header-profile-menu button.profile-signout{color:var(--red)}
 h1{font-size:24px;margin:0 0 20px;letter-spacing:-.02em}
 h2{font-size:16px;margin:28px 0 10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
@@ -47,7 +60,7 @@ h2{font-size:16px;margin:28px 0 10px}
 .label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .big{font-size:clamp(34px,7vw,52px);font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
-.collection-period-controls{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px;margin-bottom:14px}
+.collection-period-controls{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:12px;margin-bottom:14px}
 .collection-period-controls input{background:#fff}
 .collection-period-caption{margin:0 0 14px;color:var(--muted);font-size:12px}
 .collection-period-total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:10px;background:var(--blue-bg)}
@@ -59,6 +72,24 @@ h2{font-size:16px;margin:28px 0 10px}
 .collection-month-row:last-child{border-bottom:0}
 .collection-month-row span{color:var(--muted)}
 .collection-month-row strong{font-variant-numeric:tabular-nums}
+.collection-month-item{background:#fff;border-bottom:1px solid var(--line)}
+.collection-month-item:last-child{border-bottom:0}
+.collection-month-toggle{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;cursor:pointer;list-style:none}
+.collection-month-toggle::-webkit-details-marker{display:none}
+.collection-month-toggle::before{content:"›";display:inline-block;color:var(--muted);font-size:20px;line-height:1;transition:transform .15s}
+.collection-month-item[open]>.collection-month-toggle::before{transform:rotate(90deg)}
+.collection-month-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:1;min-width:0}
+.collection-month-name{color:var(--ink)}
+.collection-month-summary{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;white-space:nowrap}
+.collection-month-count{color:var(--muted);font-size:12px}
+.collection-month-summary strong{font-variant-numeric:tabular-nums}
+.collection-deposit-list{padding:4px 14px 10px 38px;border-top:1px solid var(--line);background:#fbfcfe}
+.collection-deposit-row{display:grid;grid-template-columns:minmax(100px,130px) minmax(0,1fr) minmax(100px,auto);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #e9edf3;font-size:13px}
+.collection-deposit-row:last-child{border-bottom:0}
+.collection-deposit-date{color:var(--muted);white-space:nowrap}
+.collection-deposit-note{overflow-wrap:anywhere}
+.collection-deposit-amount{text-align:right;color:var(--green);font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+.collection-deposit-empty{padding:10px 0;color:var(--muted);font-size:12px}
 .stat{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
 .g{color:var(--green)}.r{color:var(--red)}.b{color:var(--blue)}
 form{display:grid;grid-template-columns:160px 160px 1fr auto;gap:10px;align-items:end}
@@ -104,18 +135,19 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .section-heading h1{margin-bottom:20px}
 .client-actions{display:flex;gap:8px;flex-wrap:wrap}
 .client-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px}
-.client-list-controls{display:grid;grid-template-columns:minmax(210px,2fr) repeat(5,minmax(125px,1fr)) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
+.client-list-controls{display:grid;grid-template-columns:minmax(210px,2fr) repeat(6,minmax(110px,1fr)) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
 .client-list-controls label{font-size:12px}
 .client-list-controls select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;width:100%}
 .client-list-controls input{background:var(--panel)}
 .client-result-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
 .client-filter-reset{white-space:nowrap}
-.expense-filter-controls{display:grid;grid-template-columns:minmax(180px,2fr) minmax(160px,1fr) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
-.expense-filter-controls label{font-size:12px}
-.expense-filter-controls input{background:#fff}
-.expense-filter-controls .expense-filter-reset{white-space:nowrap}
-.expense-filter-summary{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
-.expense-filter-note{grid-column:1/-1;margin:-2px 0 0;color:var(--muted);font-size:11px}
+.ledger-filter-controls{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr)) auto;gap:10px;align-items:end;margin:8px 0 12px;padding:14px}
+.ledger-filter-controls label{font-size:12px}
+.ledger-filter-controls input,.ledger-filter-controls select{background:#fff}
+.ledger-search-label{grid-column:span 2}
+.ledger-filter-controls .ledger-filter-reset{white-space:nowrap}
+.ledger-filter-summary{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.ledger-filter-note{grid-column:1/-1;margin:-2px 0 0;color:var(--muted);font-size:11px}
 .client-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .client-form-grid .wide{grid-column:1/-1}
 .client-form-grid select,.client-form-grid textarea{font:inherit;color:var(--ink);background:#fff8;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
@@ -150,6 +182,11 @@ td.note{word-break:break-word;min-width:120px;max-width:320px}
 .status-pill.sent{background:var(--blue-bg);color:var(--blue)}
 .status-pill.cleared{background:var(--green-bg);color:var(--green)}
 .status-pill.draft{background:var(--line);color:var(--muted)}
+.client-timeline-list{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:145px}
+.client-timeline-pill{display:inline-flex;align-items:center;border-radius:99px;padding:4px 8px;font-size:11px;font-weight:700;line-height:1.25;white-space:nowrap}
+.client-timeline-pill.near{background:#fff1d6;color:#8b4d09}
+.client-timeline-pill.expired{background:var(--red-bg);color:var(--red)}
+.client-timeline-clear{color:var(--muted);font-size:12px}
 .inline-action{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 8px;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;margin:2px}
 .inline-action.danger{color:var(--red)}
 .document-card{margin-bottom:16px}
@@ -204,7 +241,8 @@ body:has(.reminder-alert:not([hidden])){overflow:hidden}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 .client-list-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
-.expense-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ledger-filter-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ledger-search-label{grid-column:1/-1}
 .client-search-label{grid-column:span 2}
 .client-history-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 .reminder-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -224,11 +262,12 @@ nav button{flex:1;min-width:76px;justify-content:center;flex-direction:column;ga
  .login-screen{padding:16px}
  .login-card{padding:26px 22px}
 main{height:auto;min-height:58vh;overflow:visible;padding:20px 14px}
+.app-header{position:relative;top:auto;margin-top:-10px}
 form{grid-template-columns:repeat(2,minmax(0,1fr))}
 form .notef,form .btn{grid-column:1/-1}
 .client-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .expense-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .expense-filter-controls label:first-child,.expense-filter-controls .expense-filter-note{grid-column:1/-1}
+  .ledger-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ledger-search-label,.ledger-filter-note,.ledger-filter-controls .ledger-filter-reset{grid-column:1/-1}
 .client-search-label{grid-column:1/-1}
   .client-history-controls{grid-template-columns:1fr}
 .client-filter-reset{width:100%}
@@ -238,6 +277,14 @@ form .notef,form .btn{grid-column:1/-1}
 .push-card{align-items:flex-start;flex-direction:column}
 .notification-row{flex-direction:column}
 .grid2{grid-template-columns:1fr}
+.collection-month-toggle{padding:10px}
+.collection-month-heading{gap:8px}
+.collection-month-summary{gap:6px}
+.collection-month-count{font-size:11px}
+.collection-deposit-list{padding-left:24px}
+.collection-deposit-row{grid-template-columns:1fr auto;gap:4px 10px}
+.collection-deposit-note{grid-column:1/-1;grid-row:2}
+.collection-deposit-amount{grid-column:2;grid-row:1}
 .tablewrap{max-height:55vh}
 .pagination{flex-wrap:wrap}
 .client-stats{grid-template-columns:1fr}
@@ -378,13 +425,27 @@ td.note{color:#344256}
 .reminder-hint,.log-caption{color:#718096}
 .reminder-list-heading{margin-top:24px}
 .client-history-heading{padding-top:14px;border-top:1px solid var(--line)}
-.task-note-form{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:16px}
+.task-note-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.4fr);gap:14px;margin-bottom:16px}
 .task-note-form h2{margin:0}
+.task-note-form .client-form-actions{grid-column:1/-1}
 .task-note-form textarea{min-height:120px;resize:vertical}
-.task-note-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) minmax(160px,1fr) auto;gap:12px;align-items:end;margin:10px 0 16px}
+.task-note-form select{font:inherit;width:100%}
+.task-note-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr)) auto;gap:12px;align-items:end;margin:10px 0 16px}
 .task-note-toolbar label{font-size:12px}
 .task-note-toolbar select{font:inherit;width:100%;min-width:0}
 .task-note-count{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.task-users-panel{margin-bottom:16px;padding:18px}
+.task-users-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.task-users-heading h2{margin:0;font-size:17px}
+.task-users-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.task-user-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.task-user-form[hidden]{display:none}
+.task-user-form .client-form-actions{margin:0}
+.task-users-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.task-user-card{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}
+.task-user-name{font-weight:650;overflow-wrap:anywhere}
+.task-user-actions{display:flex;flex-shrink:0;gap:4px}
+.task-note-assignee{align-self:flex-start;margin:-3px 0 10px;padding:4px 8px;border-radius:999px;background:#edf4ff;color:#315d9a;font-size:10px;font-weight:700}
 .task-note-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .task-note-card{display:flex;flex-direction:column;min-height:205px;padding:18px;border-top:3px solid var(--brand-blue)}
 .task-note-card:nth-child(4n+2){border-top-color:var(--brand-green)}
@@ -397,6 +458,56 @@ td.note{color:#344256}
 .task-note-status.completed{background:var(--green-bg);color:var(--green)}
 .task-note-meta{margin-top:auto;color:#8290a2;font-size:11px}
 .task-note-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:10px}
+.analytics-intro{margin:4px 0 0;color:var(--muted);font-size:13px}
+.analytics-filters{display:grid;grid-template-columns:minmax(140px,.8fr) repeat(3,minmax(150px,1fr)) auto;gap:12px;align-items:end;margin-bottom:16px}
+.analytics-filters label{font-size:12px}
+.analytics-filters select,.analytics-filters input{font:inherit;width:100%;min-width:0}
+.analytics-filter-note,.analytics-range-label{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px}
+.analytics-range-label{font-weight:650;color:#41536a}
+.analytics-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.analytics-kpi{min-width:0;padding:17px 18px;border-top:3px solid var(--brand-blue)}
+.analytics-kpi:nth-child(2){border-top-color:var(--brand-red)}
+.analytics-kpi:nth-child(3){border-top-color:var(--brand-green)}
+.analytics-kpi:nth-child(4){border-top-color:var(--brand-yellow)}
+.analytics-kpi-label{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.analytics-kpi-value{margin:8px 0 5px;font-size:clamp(20px,2vw,27px);font-weight:750;line-height:1.15;overflow-wrap:anywhere}
+.analytics-kpi-detail{color:var(--muted);font-size:11px}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.analytics-panel{min-width:0;padding:18px}
+.analytics-panel-wide{grid-column:1/-1}
+.analytics-panel h2{margin:0 0 5px;font-size:16px}
+.analytics-panel-subtitle,.analytics-panel-heading p{margin:0 0 15px;color:var(--muted);font-size:11px}
+.analytics-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.analytics-legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:11px}
+.analytics-legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.analytics-legend i{display:inline-block;width:9px;height:9px;border-radius:3px}
+.analytics-legend-deposit{background:var(--brand-green)}
+.analytics-legend-expense{background:var(--brand-red)}
+.analytics-month-chart{display:flex;align-items:stretch;gap:8px;min-height:196px;overflow-x:auto;padding:4px 2px 0;border-bottom:1px solid var(--line)}
+.analytics-month-group{display:flex;flex:1 0 54px;flex-direction:column;justify-content:flex-end;min-width:54px}
+.analytics-month-pair{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:158px;padding:0 8px;background:repeating-linear-gradient(to top,transparent 0,transparent 38px,#edf1f6 39px,#edf1f6 40px)}
+.analytics-month-bar{width:min(17px,40%);border-radius:4px 4px 0 0;transition:height .25s ease}
+.analytics-month-bar.deposit{background:var(--brand-green)}
+.analytics-month-bar.expense{background:var(--brand-red)}
+.analytics-month-label{padding:8px 2px 9px;color:var(--muted);font-size:10px;text-align:center;white-space:nowrap}
+.analytics-small-note{margin:9px 0 0;color:var(--muted);font-size:10px}
+.analytics-stat-list{display:grid;gap:13px}
+.analytics-stat-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.analytics-stat-label{color:#48576a;font-size:12px}
+.analytics-stat-value{font-size:12px;font-weight:700;text-align:right}
+.analytics-stat-detail{grid-column:1/-1;color:var(--muted);font-size:10px}
+.analytics-progress{grid-column:1/-1;height:6px;overflow:hidden;border-radius:999px;background:#edf1f6}
+.analytics-progress span{display:block;height:100%;border-radius:inherit;background:var(--brand-blue)}
+.analytics-rank-list{display:grid;gap:9px}
+.analytics-rank-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.analytics-rank-item:last-child{padding-bottom:0;border-bottom:0}
+.analytics-rank-title{min-width:0;color:#3f4e61;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.analytics-rank-amount{color:#1e6b9b;font-size:12px;font-weight:750;white-space:nowrap}
+.analytics-rank-date{grid-column:1/-1;color:var(--muted);font-size:10px}
+.analytics-system-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.analytics-system-stat{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}
+.analytics-system-stat strong{display:block;margin-bottom:5px;font-size:19px;overflow-wrap:anywhere}
+.analytics-system-stat span{color:var(--muted);font-size:10px}
 .credential-lock-badge{padding:6px 10px;border-radius:999px;background:var(--green-bg);color:var(--green);font-size:11px;font-weight:700}
 .credential-security-note,.credential-unlock-state{color:var(--muted);font-size:13px}
 .credential-lock-panel{max-width:560px;margin-top:18px}
@@ -541,7 +652,16 @@ td.note{color:#344256}
   .login-logo{height:160px;width:min(100%,230px)}
   .section-heading{align-items:center}
   .section-heading .btn{padding:9px 12px;font-size:12px}
+  .analytics-heading{align-items:flex-start}
+  .analytics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .analytics-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .analytics-grid{grid-template-columns:1fr}
+  .analytics-panel-wide{grid-column:auto}
+  .analytics-system-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tablewrap{max-height:55vh}
+  .task-note-form{grid-template-columns:1fr}
+  .task-user-form{grid-template-columns:1fr}
+  .task-users-grid{grid-template-columns:1fr}
   .task-note-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
   .task-note-toolbar label:first-child{grid-column:1/-1}
   .task-note-toolbar .page-button{width:100%}
@@ -566,9 +686,9 @@ td.note{color:#344256}
   .deployment-list-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .deployment-list-controls label:first-child{grid-column:1/-1}
   .deployment-list-controls .page-button{width:100%}
-  .expense-filter-controls{grid-template-columns:1fr}
-  .expense-filter-controls label:first-child,.expense-filter-controls .expense-filter-note{grid-column:auto}
-  .expense-filter-controls .expense-filter-reset{width:100%}
+  .ledger-filter-controls{grid-template-columns:1fr}
+  .ledger-search-label,.ledger-filter-note,.ledger-filter-controls .ledger-filter-reset{grid-column:auto}
+  .ledger-filter-controls .ledger-filter-reset{width:100%}
   .app.sidebar-collapsed nav{max-height:78px;padding:9px 12px;overflow:hidden}
   .app.sidebar-collapsed nav .brand{align-items:center;flex-direction:row;gap:9px;padding:0 4px;margin:0}
   .app.sidebar-collapsed nav .brand:after{display:none}
@@ -617,6 +737,7 @@ td.note{color:#344256}
   </div>
   <div class="nav-links" id="tracker-navigation">
   <button data-view="dashboard" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg><span class="nav-label">Dashboard</span></button>
+  <button data-view="analytics" title="Analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 6-8"/></svg><span class="nav-label">Analytics</span></button>
   <button data-view="deposit" title="Deposited"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="nav-label">Deposited</span></button>
   <button data-view="expense" title="Expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg><span class="nav-label">Expense</span></button>
   <button data-view="notes" title="Task/Notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="nav-label">Task/Notes</span></button>
@@ -633,6 +754,24 @@ td.note{color:#344256}
   </div>
 </nav>
 <main>
+  <header class="app-header" aria-label="Account controls">
+    <div class="app-header-actions">
+      <button class="header-icon-button" id="header-notification-button" type="button" aria-label="Notifications" title="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+        <span class="header-notification-badge" id="header-notification-badge" aria-hidden="true" hidden>0</span>
+      </button>
+      <div class="header-profile-wrap" id="header-profile-wrap">
+        <button class="header-icon-button" id="header-profile-button" type="button" aria-label="Profile menu" aria-haspopup="true" aria-expanded="false" aria-controls="header-profile-menu" title="Profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+        </button>
+        <div class="header-profile-menu" id="header-profile-menu" aria-label="Profile options" hidden>
+          <p>Account</p>
+          <button id="header-profile-admin" type="button">Admin details</button>
+          <button class="profile-signout" id="header-profile-signout" type="button">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
   <div id="banner" class="banner" role="alert" hidden><span id="bannerText"></span><button id="retry" type="button">Retry</button></div>
 
   <section id="v-dashboard" class="view" hidden>
@@ -645,10 +784,11 @@ td.note{color:#344256}
     <h2>Money collected by month</h2>
     <div class="card">
       <div class="collection-period-controls" aria-label="Collection date range">
+        <label>Month<input id="dashboard-collection-month" type="month" aria-label="Select a full month" title="Selecting a month sets the range to its first and last day."></label>
         <label>From date<input id="dashboard-collection-from" type="date" required></label>
         <label>To date<input id="dashboard-collection-to" type="date" required></label>
       </div>
-      <p class="collection-period-caption">Collected amounts are grouped by calendar month within the selected dates. Defaults to the 5th of last month through the 5th of this month.</p>
+      <p class="collection-period-caption">Choose a month to use its first through last day, or set a custom date range. Defaults to the 5th of last month through the 5th of this month.</p>
       <p id="dashboard-collection-error" class="collection-period-error" role="alert" hidden></p>
       <div class="collection-period-total"><span>Total collected in range<small id="dashboard-collection-range"></small></span><strong id="dashboard-collection-total">—</strong></div>
       <div id="dashboard-collection-months" class="collection-month-list" aria-live="polite"></div>
@@ -663,19 +803,94 @@ td.note{color:#344256}
     <div class="card list" id="record-deleted-list"></div>
   </section>
 
+  <section id="v-analytics" class="view" hidden>
+    <div class="section-heading analytics-heading">
+      <div><h1>Analytics</h1><p class="analytics-intro">A detailed view of money, clients, work, and system activity.</p></div>
+      <button class="page-button" id="analytics-refresh" type="button">Refresh data</button>
+    </div>
+    <div class="card analytics-filters" aria-label="Analytics date range">
+      <label>Period<select id="analytics-period"><option value="last12">Last 12 months</option><option value="ytd">Year to date</option><option value="90days">Last 90 days</option><option value="all">All time</option><option value="custom">Custom range</option></select></label>
+      <label>Month<input id="analytics-month" type="month" aria-label="Filter Analytics to a full month" title="Selecting a month sets the range to its first and last day."></label>
+      <label>From date<input id="analytics-from" type="date"></label>
+      <label>To date<input id="analytics-to" type="date"></label>
+      <button class="page-button" id="analytics-reset" type="button">Reset range</button>
+      <p class="analytics-filter-note">Choose a month to set its first and last day. The date range filters ledger entries, client payments, invoices, and documents; task, reminder, and deployment cards show current records.</p>
+      <p id="analytics-range-label" class="analytics-range-label" aria-live="polite"></p>
+    </div>
+    <p id="analytics-error" class="msg err" role="alert" hidden></p>
+    <div id="analytics-kpis" class="analytics-kpi-grid"></div>
+    <div class="analytics-grid">
+      <section class="card analytics-panel analytics-panel-wide">
+        <div class="analytics-panel-heading">
+          <div><h2>Monthly ledger activity</h2><p>Deposits and expenses recorded in the selected period.</p></div>
+          <div class="analytics-legend"><span><i class="analytics-legend-deposit"></i>Deposits</span><span><i class="analytics-legend-expense"></i>Expenses</span></div>
+        </div>
+        <div id="analytics-month-chart" class="analytics-month-chart"></div>
+        <p id="analytics-chart-note" class="analytics-small-note"></p>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Expense mix</h2><p class="analytics-panel-subtitle">Client or visit charges compared with other expenses.</p>
+        <div id="analytics-expense-mix" class="analytics-stat-list"></div>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Largest deposits</h2><p class="analytics-panel-subtitle">Highest ledger deposits in this period.</p>
+        <div id="analytics-biggest-deposits" class="analytics-rank-list"></div>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Largest expenses</h2><p class="analytics-panel-subtitle">Highest ledger expenses in this period.</p>
+        <div id="analytics-biggest-expenses" class="analytics-rank-list"></div>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Client portfolio</h2><p class="analytics-panel-subtitle">Client status and payments logged during this period.</p>
+        <div id="analytics-client-summary" class="analytics-stat-list"></div>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Client invoices</h2><p class="analytics-panel-subtitle">Invoice status in the selected issue-date range.</p>
+        <div id="analytics-invoice-summary" class="analytics-stat-list"></div>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Invoice documents</h2><p class="analytics-panel-subtitle">PDF records created or uploaded in this period.</p>
+        <div id="analytics-documents-summary" class="analytics-stat-list"></div>
+      </section>
+      <section class="card analytics-panel">
+        <h2>Tasks and reminders</h2><p class="analytics-panel-subtitle">Current status across work tracking.</p>
+        <div id="analytics-work-summary" class="analytics-stat-list"></div>
+      </section>
+      <section class="card analytics-panel analytics-panel-wide">
+        <h2>System activity</h2><p class="analytics-panel-subtitle">Deployment inventory, notifications, and credential-vault status. Secret values are never included.</p>
+        <div id="analytics-system-summary" class="analytics-system-grid"></div>
+      </section>
+    </div>
+  </section>
+
   <section id="v-deposit" class="view" hidden></section>
   <section id="v-expense" class="view" hidden></section>
   <section id="v-notes" class="view" hidden>
-    <div class="section-heading"><h1>Task/Notes</h1><button class="btn g" id="note-add-button" type="button">Add note</button></div>
+    <div class="section-heading"><h1>Task/Notes</h1><button class="btn g" id="note-add-button" type="button">Add task</button></div>
     <p class="msg" id="note-message" role="status" aria-live="polite"></p>
+    <div class="card task-users-panel">
+      <div class="task-users-heading">
+        <div><h2>Users</h2><p>Assign tasks to one user or share them with all users.</p></div>
+        <button class="page-button" id="task-user-add" type="button">Add user</button>
+      </div>
+      <p class="msg" id="task-user-message" role="status" aria-live="polite"></p>
+      <form id="task-user-form" class="task-user-form" hidden>
+        <label>User name<input name="name" maxlength="80" required autocomplete="off" placeholder="Enter a name"></label>
+        <div class="client-form-actions"><button class="page-button" id="task-user-cancel" type="button">Cancel</button><button class="btn g" id="task-user-save" type="submit">Save user</button></div>
+      </form>
+      <div id="task-users-list" class="task-users-grid"></div>
+    </div>
     <form id="note-form" class="card task-note-form" hidden>
       <h2 class="wide" id="note-form-title">Add a task or note</h2>
       <label>Note<textarea name="content" maxlength="3000" rows="5" required placeholder="Write a task, reminder, or project note…"></textarea></label>
+      <label>Assign to<select name="assignedTo" required><option value="all">All users</option></select></label>
       <div class="client-form-actions"><button class="page-button" id="note-cancel-edit" type="button" hidden>Cancel edit</button><button class="btn g" id="note-save" type="submit">Save note</button></div>
     </form>
-    <div class="card task-note-toolbar" aria-label="Search and sort notes">
+    <div class="card task-note-toolbar" aria-label="Search, filter, and sort tasks">
       <label>Search notes<input id="notes-search" type="search" placeholder="Search task and note text…" autocomplete="off"></label>
-      <label>Sort by<select id="notes-sort"><option value="oldest">Original order</option><option value="newest">Newest first</option><option value="updated">Recently updated</option></select></label>
+      <label>Assigned to<select id="notes-user-filter"><option value="all">All tasks</option><option value="shared">Shared with all users</option></select></label>
+      <label>Status<select id="notes-status-filter"><option value="all">All statuses</option><option value="pending">Pending</option><option value="completed">Completed</option></select></label>
+      <label>Sort by<select id="notes-sort"><option value="oldest">Original order</option><option value="newest">Newest first</option><option value="updated">Recently updated</option><option value="user">User A to Z</option><option value="content">Task text A to Z</option></select></label>
       <button class="page-button" id="notes-filter-reset" type="button">Reset</button>
       <p id="notes-result-count" class="task-note-count" aria-live="polite"></p>
     </div>
@@ -810,6 +1025,7 @@ td.note{color:#344256}
     <div id="client-list-view">
       <div class="card client-list-controls" aria-label="Search, filter, and sort clients">
         <label class="client-search-label">Search clients<input id="client-search" type="search" placeholder="Name, service, contact, notes…" autocomplete="off"></label>
+        <label>Product / service<select id="client-product-filter"><option value="all">All products / services</option></select></label>
         <label>Payment cycle<select id="client-cycle-filter"><option value="all">All cycles</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></label>
         <label>Payment history<select id="client-payment-filter"><option value="all">Any history</option><option value="has-payments">Has payments</option><option value="no-payments">No payments</option></select></label>
         <label>Invoice status<select id="client-invoice-filter"><option value="all">Any status</option><option value="uncleared">Sent, not cleared</option><option value="cleared">Has cleared invoices</option><option value="no-invoices">No invoices</option></select></label>
@@ -1035,12 +1251,25 @@ td.note{color:#344256}
   </div>
   <div class="card" style="margin-top:14px"><div class="label">Total</div><div class="stat total">—</div></div>
   <h2>History</h2>
-  <div class="card expense-filter-controls" hidden>
-    <label>Search expense notes<input class="expense-search" type="search" placeholder="Try client, Sejal, Sairaj…" autocomplete="off"></label>
-    <label>Expense group<select class="expense-group-filter"><option value="all">All expenses</option><option value="client">Client charges</option><option value="other">Other expenses</option></select></label>
-    <button class="page-button expense-filter-reset" type="button">Reset filters</button>
-    <p class="expense-filter-summary" aria-live="polite"></p>
-    <p class="expense-filter-note">Client charges are identified by “client” or “visit” in the note. Search a name to see its matching total.</p>
+  <div class="card ledger-filter-controls" hidden>
+    <label class="ledger-search-label">Search notes<input class="ledger-search" type="search" placeholder="Search note, date, or amount…" autocomplete="off"></label>
+    <label>From date<input class="ledger-from-date" type="date"></label>
+    <label>To date<input class="ledger-to-date" type="date"></label>
+    <label>Month<input class="ledger-month" type="month" aria-label="Filter ledger to a full month" title="Selecting a month sets the range to its first and last day."></label>
+    <label>Minimum amount<input class="ledger-min-amount" type="number" min="0" step="0.01" placeholder="No minimum"></label>
+    <label>Maximum amount<input class="ledger-max-amount" type="number" min="0" step="0.01" placeholder="No maximum"></label>
+    <label>Sort by<select class="ledger-sort">
+      <option value="date-desc">Date · newest first</option>
+      <option value="date-asc">Date · oldest first</option>
+      <option value="amount-desc">Amount · high to low</option>
+      <option value="amount-asc">Amount · low to high</option>
+      <option value="note-asc">Note · A to Z</option>
+      <option value="note-desc">Note · Z to A</option>
+    </select></label>
+    <label class="expense-group-filter-label">Expense group<select class="expense-group-filter"><option value="all">All expenses</option><option value="client">Client charges</option><option value="other">Other expenses</option></select></label>
+    <button class="page-button ledger-filter-reset" type="button">Reset filters</button>
+    <p class="ledger-filter-summary" aria-live="polite"></p>
+    <p class="ledger-filter-note" hidden>Client charges are identified by “client” or “visit” in the note. Search a name to see its matching total.</p>
   </div>
   <div class="card list"></div>
 </template>
@@ -1049,19 +1278,23 @@ td.note{color:#344256}
 "use strict";
 var entries=[],deletedEntries=[],deletedRecords=[],loaded=false,loading=false,loadError=null,dialogAction=null,dialogReturnFocus=null,dialogBusy=false;
 var clients=[],documents=[],selectedClientId=null,editingClientId=null,clientEditorOpen=false,clientRecordTab="payments";
-var notes=[],editingNoteId=null,noteListState={search:"",sort:"oldest"};
+var notes=[],taskUsers=[],editingNoteId=null,editingTaskUserId=null,noteListState={search:"",assignedTo:"all",status:"all",sort:"oldest"};
 var credentials=[],credentialsVaultToken=null,credentialLockTimer=null,editingCredentialId=null,activeView="";
+var analyticsDeploymentState="idle",analyticsDeploymentError="",analyticsDeploymentPromise=null;
 var deploymentServers=[],deploymentProjects=[],deploymentProjectStatuses={},deploymentServerStatus={},selectedDeploymentProjectId=null,expandedDeploymentServerId=null;
 var deploymentActionStates={},activeDeploymentActionsByProject={},deploymentActionSources={},deploymentActivityLogs={};
 var editingDeploymentServerId=null,editingDeploymentProjectId=null,deploymentTestToken="",loadingDeploymentServers=false,loadingDeploymentProjects=false,deploymentProjectsLoadPromise=null;
 var credentialListState={search:"",sort:"label"};
-var clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
+var clientListState={search:"",productService:"all",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
 var reminders=[],reminderNotifications=[],editingReminderId=null,reschedulingReminder=false,cancelingReminderId=null,activeReminderAlertId=null;
 var reminderListState={search:"",status:"all",type:"all",sortBy:"dateTime",sortOrder:"asc"};
 var editingEntryId=null,editingEntryType=null,editingPaymentId=null,editingClientInvoiceId=null,editingDocumentId=null,metadataDocumentId=null;
 var clientHistoryState={payments:{search:"",filter:"all",sort:"date-desc"},invoices:{search:"",filter:"all",sort:"date-desc"}};
 var historyPages={deposit:1,expense:1,deletions:1,permanentDeletions:1,clientPayments:1,clientInvoices:1},pageSize=10;
-var expenseFilterState={search:"",group:"all"};
+var ledgerFilterState={
+  deposit:{search:"",from:"",to:"",month:"",minAmount:"",maxAmount:"",sort:"date-desc",group:"all"},
+  expense:{search:"",from:"",to:"",month:"",minAmount:"",maxAmount:"",sort:"date-desc",group:"all"}
+};
 var sidebarCollapsed=false;
 try{sidebarCollapsed=localStorage.getItem("airavata-sidebar-collapsed")==="true"}catch(_){}
 var fmt=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1083,6 +1316,11 @@ function apiFetch(url,options){
   });
 }
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function monthDateRange(value){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(value||"")))return null;
+  var parts=value.split("-").map(Number),lastDay=new Date(Date.UTC(parts[0],parts[1],0)).getUTCDate();
+  return{from:value+"-01",to:value+"-"+String(lastDay).padStart(2,"0")};
+}
 function cents(n){return Math.round(Number(n)*100)}
 function totals(){var d=0,x=0;entries.forEach(function(e){if(e.type==="deposit")d+=cents(e.amount);else if(e.type==="expense")x+=cents(e.amount)});return{dep:d/100,exp:x/100,bal:(d-x)/100}}
 function dashboardDateValue(year,month,day){return new Date(Date.UTC(year,month,day)).toISOString().slice(0,10)}
@@ -1115,30 +1353,56 @@ function renderDashboardCollections(){
     error.textContent="Choose a date range of 10 years or less.";error.hidden=false;
     return;
   }
-  var monthlyTotals={},totalCents=0;
+  var monthlyTotals={},monthlyEntries={},totalCents=0;
   entries.forEach(function(entry){
     if(entry.type!=="deposit"||entry.date<from||entry.date>to)return;
     var amountCents=cents(entry.amount);
     if(!Number.isFinite(amountCents))return;
     var month=entry.date.slice(0,7);
     monthlyTotals[month]=(monthlyTotals[month]||0)+amountCents;
+    if(!monthlyEntries[month])monthlyEntries[month]=[];
+    monthlyEntries[month].push(entry);
     totalCents+=amountCents;
   });
   total.textContent=money(totalCents/100);
   rangeLabel.textContent=fmtDate(from)+" – "+fmtDate(to);
   for(var monthIndex=firstMonth;monthIndex<=lastMonth;monthIndex++){
     var year=Math.floor(monthIndex/12),monthNumber=monthIndex%12+1,monthKey=String(year)+"-"+String(monthNumber).padStart(2,"0");
-    var row=el("div","collection-month-row"),monthDate=new Date(Date.UTC(year,monthNumber-1,1));
-    row.appendChild(el("span","",monthDate.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"})));
-    row.appendChild(el("strong","",money((monthlyTotals[monthKey]||0)/100)));
-    list.appendChild(row);
+    var monthDate=new Date(Date.UTC(year,monthNumber-1,1));
+    var deposits=(monthlyEntries[monthKey]||[]).slice().sort(function(a,b){
+      var byDate=String(b.date||"").localeCompare(String(a.date||""));
+      return byDate||String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+    });
+    var monthItem=el("details","collection-month-item");
+    var summary=el("summary","collection-month-toggle");
+    var heading=el("div","collection-month-heading");
+    heading.appendChild(el("span","collection-month-name",monthDate.toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"})));
+    var summaryValues=el("div","collection-month-summary");
+    summaryValues.appendChild(el("span","collection-month-count",deposits.length+" deposit"+(deposits.length===1?"":"s")));
+    summaryValues.appendChild(el("strong","",money((monthlyTotals[monthKey]||0)/100)));
+    heading.appendChild(summaryValues);summary.appendChild(heading);monthItem.appendChild(summary);
+    var depositList=el("div","collection-deposit-list");
+    if(!deposits.length)depositList.appendChild(el("div","collection-deposit-empty","No deposits in this month within the selected dates."));
+    deposits.forEach(function(entry){
+      var depositRow=el("div","collection-deposit-row");
+      depositRow.appendChild(el("span","collection-deposit-date",fmtDate(entry.date)));
+      depositRow.appendChild(el("span","collection-deposit-note",entry.note||"Deposit (no note)"));
+      depositRow.appendChild(el("span","collection-deposit-amount","+ "+money(entry.amount)));
+      depositList.appendChild(depositRow);
+    });
+    monthItem.appendChild(depositList);list.appendChild(monthItem);
   }
 }
 function initializeDashboardCollectionControls(){
-  var range=defaultDashboardCollectionRange(),from=$("dashboard-collection-from"),to=$("dashboard-collection-to");
+  var range=defaultDashboardCollectionRange(),month=$("dashboard-collection-month"),from=$("dashboard-collection-from"),to=$("dashboard-collection-to");
   from.value=range.from;to.value=range.to;
-  from.addEventListener("change",renderDashboardCollections);
-  to.addEventListener("change",renderDashboardCollections);
+  month.addEventListener("change",function(){
+    var selected=monthDateRange(month.value);if(!selected)return;
+    from.value=selected.from;to.value=selected.to;renderDashboardCollections();
+  });
+  [from,to].forEach(function(input){
+    ["input","change"].forEach(function(type){input.addEventListener(type,function(){month.value="";renderDashboardCollections()})});
+  });
 }
 function openDialog(title,message,confirmLabel,onConfirm,danger){
   var modal=$("app-dialog"),confirmButton=$("dialog-confirm");
@@ -1178,6 +1442,24 @@ document.addEventListener("keydown",function(event){
   }
 });
 $("admin-button").addEventListener("click",function(){openDialog("Admin","You are signed in with the app's single account.","Got it")});
+function closeHeaderProfileMenu(returnFocus){
+  $("header-profile-menu").hidden=true;$("header-profile-button").setAttribute("aria-expanded","false");
+  if(returnFocus)$("header-profile-button").focus();
+}
+$("header-notification-button").addEventListener("click",function(){closeHeaderProfileMenu(false);show("notifications")});
+$("header-profile-button").addEventListener("click",function(){
+  var menu=$("header-profile-menu"),opening=menu.hidden;
+  menu.hidden=!opening;this.setAttribute("aria-expanded",String(opening));
+  if(opening)menu.querySelector("button").focus();
+});
+document.addEventListener("click",function(event){
+  if(!$("header-profile-wrap").contains(event.target))closeHeaderProfileMenu(false);
+});
+document.addEventListener("keydown",function(event){
+  if(event.key==="Escape"&&!$("header-profile-menu").hidden){event.preventDefault();closeHeaderProfileMenu(true)}
+});
+$("header-profile-admin").addEventListener("click",function(){closeHeaderProfileMenu(false);openDialog("Admin","You are signed in with the app's single account.","Got it")});
+$("header-profile-signout").addEventListener("click",function(){closeHeaderProfileMenu(false);$("logout-button").click()});
 
 // Build typed views
 ["deposit","expense"].forEach(function(t){
@@ -1185,16 +1467,33 @@ $("admin-button").addEventListener("click",function(){openDialog("Admin","You ar
   s.querySelector("h1").textContent=t==="deposit"?"Deposited":"Expense";
   var b=s.querySelector(".btn");b.classList.add(t==="deposit"?"g":"r");b.textContent=t==="deposit"?"Add deposit":"Add expense";
   s.querySelector(".total").classList.add(t==="deposit"?"g":"r");
-  var expenseFilters=s.querySelector(".expense-filter-controls");
-  if(t==="expense"){
-    expenseFilters.hidden=false;
-    var search=expenseFilters.querySelector(".expense-search"),group=expenseFilters.querySelector(".expense-group-filter");
-    search.addEventListener("input",function(){expenseFilterState.search=search.value;historyPages.expense=1;render()});
-    group.addEventListener("change",function(){expenseFilterState.group=group.value;historyPages.expense=1;render()});
-    expenseFilters.querySelector(".expense-filter-reset").addEventListener("click",function(){
-      expenseFilterState={search:"",group:"all"};search.value="";group.value="all";historyPages.expense=1;render();search.focus();
-    });
-  }else expenseFilters.remove();
+  var filters=s.querySelector(".ledger-filter-controls");filters.hidden=false;
+  var search=filters.querySelector(".ledger-search"),fromDate=filters.querySelector(".ledger-from-date"),toDate=filters.querySelector(".ledger-to-date"),month=filters.querySelector(".ledger-month");
+  var minAmount=filters.querySelector(".ledger-min-amount"),maxAmount=filters.querySelector(".ledger-max-amount");
+  var sort=filters.querySelector(".ledger-sort"),group=filters.querySelector(".expense-group-filter");
+  filters.querySelector(".expense-group-filter-label").hidden=t!=="expense";
+  filters.querySelector(".ledger-filter-note").hidden=t!=="expense";
+  search.placeholder=t==="expense"?"Try client, Sairaj, note, date, or amount…":"Search deposit note, date, or amount…";
+  var updateLedgerFilters=function(){
+    ledgerFilterState[t]={search:search.value,from:fromDate.value,to:toDate.value,month:month.value,minAmount:minAmount.value,maxAmount:maxAmount.value,sort:sort.value,group:t==="expense"?group.value:"all"};
+    historyPages[t]=1;render();
+  };
+  [search,minAmount,maxAmount].forEach(function(input){input.addEventListener("input",updateLedgerFilters);input.addEventListener("change",updateLedgerFilters)});
+  [fromDate,toDate].forEach(function(input){
+    ["input","change"].forEach(function(type){input.addEventListener(type,function(){month.value="";updateLedgerFilters()})});
+  });
+  month.value=ledgerFilterState[t].month||"";
+  month.addEventListener("change",function(){
+    var selected=monthDateRange(month.value);if(!selected)return;
+    fromDate.value=selected.from;toDate.value=selected.to;updateLedgerFilters();
+  });
+  sort.addEventListener("change",updateLedgerFilters);
+  group.addEventListener("change",updateLedgerFilters);
+  filters.querySelector(".ledger-filter-reset").addEventListener("click",function(){
+    search.value="";fromDate.value="";toDate.value="";month.value="";minAmount.value="";maxAmount.value="";sort.value="date-desc";group.value="all";
+    ledgerFilterState[t]={search:"",from:"",to:"",month:"",minAmount:"",maxAmount:"",sort:"date-desc",group:"all"};
+    historyPages[t]=1;render();search.focus();
+  });
   var f=s.querySelector("form");f.date.value=today();
   f.querySelector(".cancel-edit").addEventListener("click",function(){resetEntryForm(t,f)});
   f.addEventListener("submit",function(ev){ev.preventDefault();submit(t,f)});
@@ -1258,10 +1557,11 @@ function load(){
     apiFetch("/api/deletions",{credentials:"include",headers:{Accept:"application/json"}}),
     apiFetch("/api/reminders",{credentials:"include",headers:{Accept:"application/json"}}),
     apiFetch("/api/notifications",{credentials:"include",headers:{Accept:"application/json"}}),
-    apiFetch("/api/notes",{credentials:"include",headers:{Accept:"application/json"}})
+    apiFetch("/api/notes",{credentials:"include",headers:{Accept:"application/json"}}),
+    apiFetch("/api/notes/users",{credentials:"include",headers:{Accept:"application/json"}})
   ])
   .then(function(responses){return Promise.all(responses.map(function(r){if(!r.ok)throw new Error("Could not load tracker data ("+r.status+")");return r.json()}))})
-  .then(function(data){if(data.some(function(value){return !Array.isArray(value)}))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];deletedRecords=data[4];reminders=data[5];reminderNotifications=data[6];notes=data[7];loaded=true;loadError=null})
+  .then(function(data){if(data.some(function(value){return !Array.isArray(value)}))throw new Error("Unexpected response");entries=data[0];deletedEntries=data[1];clients=data[2];documents=data[3];deletedRecords=data[4];reminders=data[5];reminderNotifications=data[6];notes=data[7];taskUsers=data[8];loaded=true;loadError=null})
   .catch(function(e){loadError=e.message||"Could not load entries."})
   .finally(function(){loading=false;render()});
 }
@@ -1305,20 +1605,43 @@ function clientExpenseName(entry){
   return key;
 }
 function expenseClientLabel(key){return key==="sairaj"?"Sairaj":key.charAt(0).toLocaleUpperCase("en-IN")+key.slice(1)}
-function filterExpenseRows(rows){
-  var query=expenseFilterState.search.trim().toLocaleLowerCase("en-IN");
+function filterLedgerRows(type,rows){
+  var state=ledgerFilterState[type],query=state.search.trim().toLocaleLowerCase("en-IN");
+  var minimum=state.minAmount.trim()===""?null:numericAmount(state.minAmount),maximum=state.maxAmount.trim()===""?null:numericAmount(state.maxAmount);
+  var summary=$("v-"+type).querySelector(".ledger-filter-summary"),noun=type==="deposit"?"deposits":"expenses";
+  if(state.from&&state.to&&state.from>state.to){summary.textContent="From date must be on or before the to date.";return[]}
+  if((state.minAmount.trim()!==""&&!Number.isFinite(minimum))||(state.maxAmount.trim()!==""&&!Number.isFinite(maximum))){summary.textContent="Enter valid amounts with up to two decimal places.";return[]}
+  if(minimum!==null&&maximum!==null&&minimum>maximum){summary.textContent="Minimum amount cannot be greater than maximum amount.";return[]}
+  var minCents=minimum===null?null:cents(minimum),maxCents=maximum===null?null:cents(maximum);
   var filtered=rows.filter(function(row){
-    var entry=row.e,clientExpense=isClientExpense(entry),name=clientExpenseName(entry);
-    if(expenseFilterState.group==="client"&&!clientExpense)return false;
-    if(expenseFilterState.group==="other"&&clientExpense)return false;
+    var entry=row.e,clientExpense=type==="expense"&&isClientExpense(entry),name=clientExpense?clientExpenseName(entry):"";
+    if(state.from&&entry.date<state.from)return false;
+    if(state.to&&entry.date>state.to)return false;
+    var amountCents=cents(entry.amount);
+    if(minCents!==null&&amountCents<minCents)return false;
+    if(maxCents!==null&&amountCents>maxCents)return false;
+    if(type==="expense"&&state.group==="client"&&!clientExpense)return false;
+    if(type==="expense"&&state.group==="other"&&clientExpense)return false;
     if(query){
-      var searchable=[entry.note||"",entry.date||"",String(entry.amount),name?expenseClientLabel(name):""].join(" ").toLocaleLowerCase("en-IN");
+      var searchable=[entry.note||"",entry.date||"",fmtDate(entry.date),String(entry.amount),money(entry.amount),name?expenseClientLabel(name):""].join(" ").toLocaleLowerCase("en-IN");
       if(searchable.indexOf(query)<0)return false;
     }
     return true;
   });
+  var sort=state.sort||"date-desc";
+  filtered.sort(function(a,b){
+    var left=a.e,right=b.e,comparison=0;
+    if(sort==="date-asc")comparison=String(left.date).localeCompare(String(right.date));
+    else if(sort==="amount-desc")comparison=cents(right.amount)-cents(left.amount);
+    else if(sort==="amount-asc")comparison=cents(left.amount)-cents(right.amount);
+    else if(sort==="note-asc")comparison=String(left.note||"").localeCompare(String(right.note||""),"en-IN",{numeric:true,sensitivity:"base"});
+    else if(sort==="note-desc")comparison=String(right.note||"").localeCompare(String(left.note||""),"en-IN",{numeric:true,sensitivity:"base"});
+    else comparison=String(right.date).localeCompare(String(left.date));
+    if(comparison===0&&sort.indexOf("date")!==0)comparison=String(right.date).localeCompare(String(left.date));
+    return comparison;
+  });
   var subtotal=filtered.reduce(function(sum,row){return sum+cents(row.e.amount)},0);
-  $("v-expense").querySelector(".expense-filter-summary").textContent="Showing "+filtered.length+" of "+rows.length+" expenses · Filtered total "+money(subtotal/100);
+  summary.textContent="Showing "+filtered.length+" of "+rows.length+" "+noun+" · Filtered total "+money(subtotal/100);
   return filtered;
 }
 function currentMonth(){return today().slice(0,7)}
@@ -1343,9 +1666,51 @@ function apiError(response,fallback){return response.json().catch(function(){ret
 function updatePageButtons(type,total){
   var pages=Math.max(1,Math.ceil(total/pageSize));historyPages[type]=Math.min(historyPages[type],pages);return historyPages[type];
 }
+function clientTimelineSummary(timeline){
+  if(!timeline)return"Timeline status unavailable";
+  var statuses=[];
+  if(timeline.paymentStatus==="near")statuses.push("Payment near · "+fmtDate(timeline.paymentDate));
+  if(timeline.expiryStatus==="near")statuses.push("Expiry near · "+fmtDate(timeline.expiryDate));
+  if(timeline.expiryStatus==="expired")statuses.push("Expired · "+fmtDate(timeline.expiryDate));
+  return statuses.length?statuses.join(" · "):"No dates within the next 7 days";
+}
+function renderClientTimeline(td,client){
+  var timeline=client.timeline||{},box=el("div","client-timeline-list");
+  var statuses=[];
+  if(timeline.paymentStatus==="near")statuses.push({text:"Payment near · "+fmtDate(timeline.paymentDate),kind:"near"});
+  if(timeline.expiryStatus==="near")statuses.push({text:"Expiry near · "+fmtDate(timeline.expiryDate),kind:"near"});
+  if(timeline.expiryStatus==="expired")statuses.push({text:"Expired · "+fmtDate(timeline.expiryDate),kind:"expired"});
+  if(!statuses.length)box.appendChild(el("span","client-timeline-clear","No dates within 7 days"));
+  statuses.forEach(function(status){box.appendChild(el("span","client-timeline-pill "+status.kind,status.text))});
+  td.appendChild(box);
+}
+function populateClientProductFilter(){
+  var select=$("client-product-filter"),selected=clientListState.productService||"all",services=new Map(),hasUnspecified=false;
+  clients.forEach(function(client){
+    var name=String(client.productService||"").trim();
+    if(!name){hasUnspecified=true;return}
+    var key=name.toLocaleLowerCase("en-IN");
+    if(!services.has(key))services.set(key,name);
+  });
+  while(select.firstChild)select.removeChild(select.firstChild);
+  function addOption(value,label){
+    var option=document.createElement("option");option.value=value;option.textContent=label;select.appendChild(option);
+  }
+  addOption("all","All products / services");
+  Array.from(services.entries()).sort(function(a,b){return a[1].localeCompare(b[1],"en-IN",{numeric:true,sensitivity:"base"})}).forEach(function(entry){
+    addOption("service:"+entry[0],entry[1]);
+  });
+  if(hasUnspecified)addOption("__none__","Not specified");
+  var exists=Array.from(select.options).some(function(option){return option.value===selected});
+  if(!exists){selected="all";clientListState.productService="all"}
+  select.value=selected;
+}
 function renderClientList(){
+  populateClientProductFilter();
   var box=$("client-overview"),query=clientListState.search.trim().toLocaleLowerCase();
   var visible=clients.filter(function(client){
+    var service=String(client.productService||"").trim(),serviceKey=service?"service:"+service.toLocaleLowerCase("en-IN"):"__none__";
+    if(clientListState.productService!=="all"&&serviceKey!==clientListState.productService)return false;
     if(clientListState.cycle!=="all"&&client.paymentCycle!==clientListState.cycle)return false;
     if(clientListState.payments==="has-payments"&&!client.payments.length)return false;
     if(clientListState.payments==="no-payments"&&client.payments.length)return false;
@@ -1367,7 +1732,8 @@ function renderClientList(){
     if(comparison===0)comparison=String(a.name||"").localeCompare(String(b.name||""),"en",{sensitivity:"base"});
     return comparison*direction;
   });
-  $("client-result-count").textContent="Showing "+visible.length+" of "+clients.length+" clients";
+  var nearCount=visible.filter(function(client){return client.timeline&&client.timeline.nearDates&&client.timeline.nearDates.length}).length;
+  $("client-result-count").textContent="Showing "+visible.length+" of "+clients.length+" clients · "+nearCount+" with dates near (within 7 days)";
   if(!clients.length)return empty(box,"No clients yet. Add a client to track payment cycles and invoices.");
   if(!visible.length)return empty(box,"No clients match your search and filters.");
   table(box,visible,[
@@ -1376,6 +1742,7 @@ function renderClientList(){
     {h:"Cycle",cell:function(td,c){td.textContent=cycleLabel(c.paymentCycle)}},
     {h:"Started",cell:function(td,c){td.textContent=fmtDate(c.startedOn)}},
     {h:"Expected",num:true,cell:function(td,c){td.textContent=money(c.expectedAmount)}},
+    {h:"Timeline",cell:function(td,c){renderClientTimeline(td,c)}},
     {h:"Payment status note",cell:function(td,c){td.textContent=c.paymentStatusNote||"—"}},
     {h:"Actions",num:true,cell:function(td,c){
       var view=el("button","inline-action","View"),remove=el("button","inline-action danger","Delete");
@@ -1399,6 +1766,8 @@ function renderClients(){
   setClientFormDefaults();
   var info=el("div"),title=el("h2","",client.name);info.appendChild(title);
   [["Payment cycle",cycleLabel(client.paymentCycle)+" · since "+fmtDate(client.startedOn)],
+    ["Next payment / renewal",client.timeline?fmtDate(client.timeline.paymentDate):"—"],
+    ["Timeline status",clientTimelineSummary(client.timeline)],
    ["Expected per cycle",money(client.expectedAmount)],
    ["Product / service",client.productService||"—"],
    ["Subscription duration",client.durationMonths?client.durationMonths+" months":"—"],
@@ -1780,7 +2149,7 @@ function processReminderAlerts(){
   var notification=pending[0],reminder=reminders.find(function(item){return item.id===notification.reminderId});
   activeReminderAlertId=notification.id;
   $("reminder-alert-title").textContent=reminder?reminder.title:notification.title||"Reminder";
-  $("reminder-alert-copy").textContent=(reminder?reminderDateLabel(reminder)+" · "+reminder.type:"A reminder is due.")+(reminder&&reminder.description?"\n"+reminder.description:"");
+  $("reminder-alert-copy").textContent=notification.type==="client"?notification.message:(reminder?reminderDateLabel(reminder)+" · "+reminder.type:"A reminder is due.")+(reminder&&reminder.description?"\n"+reminder.description:"");
   $("reminder-alert-status").textContent="";
   $("reminder-alert-modal").hidden=false;
   var audio=$("reminder-alert-audio");audio.loop=true;audio.currentTime=0;
@@ -1824,6 +2193,12 @@ function setReminderViewFromNotification(notification){
       .catch(function(error){deploymentMessage(error.message||"Could not acknowledge the deployment notification.",true)});
     return;
   }
+  if(notification.type==="client"){
+    if(!notification.acknowledgedAt){show("notifications");processReminderAlerts();return}
+    var notifiedClient=clients.find(function(item){return item.id===notification.clientId});
+    if(!notifiedClient){openDialog("Client is unavailable","This client notification remains in history, but the client no longer exists.","Close");return}
+    selectedClientId=notifiedClient.id;clientEditorOpen=false;show("clients");renderClients();return;
+  }
   var reminder=reminders.find(function(item){return item.id===notification.reminderId});
   if(!notification.acknowledgedAt){show("notifications");processReminderAlerts();return}
   if(reminder){show("reminders");viewReminder(reminder)}
@@ -1832,8 +2207,11 @@ function setReminderViewFromNotification(notification){
 function renderNotifications(){
   var box=$("notifications-list"),filter=$("notification-status-filter").value;
   var rows=reminderNotifications.filter(function(item){return filter==="all"||(filter==="pending"&&!item.acknowledgedAt)||(filter==="acknowledged"&&item.acknowledgedAt)});
-  var pending=reminderNotifications.filter(function(item){return!item.acknowledgedAt}).length,badge=$("notification-badge");
-  badge.textContent=pending>99?"99+":String(pending);badge.hidden=!pending;
+  var pending=reminderNotifications.filter(function(item){return!item.acknowledgedAt}).length,badge=$("notification-badge"),headerBadge=$("header-notification-badge"),headerButton=$("header-notification-button");
+  var badgeText=pending>99?"99+":String(pending),notificationLabel=pending?"Notifications, "+pending+" unread":"Notifications";
+  badge.textContent=badgeText;badge.hidden=!pending;
+  headerBadge.textContent=badgeText;headerBadge.hidden=!pending;
+  headerButton.setAttribute("aria-label",notificationLabel);headerButton.title=notificationLabel;
   if(!reminderNotifications.length)return empty(box,"No notifications yet. Reminder alerts will appear here.");
   if(!rows.length)return empty(box,"No notifications match this filter.");
   table(box,rows,[
@@ -1841,7 +2219,7 @@ function renderNotifications(){
     {h:"Scheduled / recorded",cell:function(td,n){td.textContent=n.type==="deployment"?"Failure recorded · "+fmtDate(n.date):reminderDateLabel(n)}},
     {h:"Received",cell:function(td,n){td.textContent=new Date(n.createdAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
     {h:"Status",cell:function(td,n){td.appendChild(el("span","reminder-status "+(n.acknowledgedAt?"completed":"due"),n.acknowledgedAt?"Acknowledged":"Needs acknowledgement"))}},
-    {h:"Action",num:true,cell:function(td,n){var button=el("button","inline-action",n.type==="deployment"?(n.acknowledgedAt?"View project":"Open project"):(n.acknowledgedAt?"View reminder":"Open alert"));button.type="button";button.addEventListener("click",function(){setReminderViewFromNotification(n)});td.appendChild(button)}}
+     {h:"Action",num:true,cell:function(td,n){var button=el("button","inline-action",n.type==="deployment"?(n.acknowledgedAt?"View project":"Open project"):n.type==="client"?(n.acknowledgedAt?"View client":"Open alert"):(n.acknowledgedAt?"View reminder":"Open alert"));button.type="button";button.addEventListener("click",function(){setReminderViewFromNotification(n)});td.appendChild(button)}}
   ]);
 }
 function updatePushStatus(){
@@ -1892,23 +2270,68 @@ function disableBrowserPush(){
 function noteTimestamp(value){
   var date=new Date(value);return Number.isNaN(date.getTime())?String(value):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
 }
+function taskUserName(id){
+  var user=taskUsers.find(function(item){return item.id===id});
+  return user?user.name:"All users";
+}
+function addSelectOption(select,value,label){
+  var option=document.createElement("option");option.value=value;option.textContent=label;select.appendChild(option);
+}
+function renderTaskUserControls(){
+  var assignment=$("note-form").elements.assignedTo,currentAssignment=assignment.value||"all";
+  assignment.textContent="";addSelectOption(assignment,"all","All users");
+  taskUsers.forEach(function(user){addSelectOption(assignment,user.id,user.name)});
+  assignment.value=currentAssignment==="all"||taskUsers.some(function(user){return user.id===currentAssignment})?currentAssignment:"all";
+
+  var filter=$("notes-user-filter"),currentFilter=noteListState.assignedTo||"all";
+  filter.textContent="";addSelectOption(filter,"all","All tasks");addSelectOption(filter,"shared","Shared with all users");
+  taskUsers.forEach(function(user){addSelectOption(filter,user.id,user.name)});
+  if(currentFilter!=="all"&&currentFilter!=="shared"&&!taskUsers.some(function(user){return user.id===currentFilter}))currentFilter="all";
+  noteListState.assignedTo=currentFilter;filter.value=currentFilter;
+}
+function renderTaskUsers(){
+  var box=$("task-users-list"),addButton=$("task-user-add");
+  renderTaskUserControls();addButton.disabled=!loaded;box.textContent="";
+  if(!loaded)return empty(box,loadError?"Users could not be loaded.":"Loading users…");
+  if(!taskUsers.length)return empty(box,"No users yet. Add a user to assign tasks.");
+  taskUsers.forEach(function(user){
+    var card=el("div","task-user-card"),name=el("span","task-user-name",user.name),actions=el("div","task-user-actions");
+    var edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");
+    edit.type=remove.type="button";
+    edit.setAttribute("aria-label","Edit user "+user.name);remove.setAttribute("aria-label","Delete user "+user.name);
+    edit.addEventListener("click",function(){editTaskUser(user)});
+    remove.addEventListener("click",function(){deleteTaskUser(user)});
+    actions.append(edit,remove);card.append(name,actions);box.appendChild(card);
+  });
+}
 function renderNotes(){
   var box=$("notes-list"),query=noteListState.search.trim().toLocaleLowerCase();
   var originalOrder=new Map(notes.map(function(note,index){return[note.id,index]}));
-  var rows=notes.filter(function(note){return!query||note.content.toLocaleLowerCase().includes(query)});
+  var rows=notes.filter(function(note){
+    var assignment=note.assignedTo||"all",assignedName=taskUserName(assignment).toLocaleLowerCase();
+    var searchText=(note.content+" "+assignedName+" "+note.status).toLocaleLowerCase();
+    var matchesAssignee=noteListState.assignedTo==="all"
+      ||(noteListState.assignedTo==="shared"?assignment==="all":assignment==="all"||assignment===noteListState.assignedTo);
+    return matchesAssignee&&(noteListState.status==="all"||note.status===noteListState.status)&&(!query||searchText.includes(query));
+  });
   rows.sort(function(a,b){
     var difference=noteListState.sort==="updated"?Date.parse(b.updatedAt)-Date.parse(a.updatedAt)
       :noteListState.sort==="newest"?Date.parse(b.createdAt)-Date.parse(a.createdAt)
+      :noteListState.sort==="user"?taskUserName(a.assignedTo||"all").localeCompare(taskUserName(b.assignedTo||"all"),"en-IN",{sensitivity:"base"})
+      :noteListState.sort==="content"?a.content.localeCompare(b.content,"en-IN",{numeric:true,sensitivity:"base"})
       :Date.parse(a.createdAt)-Date.parse(b.createdAt);
+    if(!difference&&noteListState.sort==="user")difference=Date.parse(a.createdAt)-Date.parse(b.createdAt);
+    if(!difference&&noteListState.sort==="content")difference=Date.parse(a.createdAt)-Date.parse(b.createdAt);
     return difference||originalOrder.get(a.id)-originalOrder.get(b.id);
   });
-  $("notes-result-count").textContent="Showing "+rows.length+" of "+notes.length+" notes";
-  if(!notes.length)return empty(box,"No notes yet. Add a task or note to get started.");
-  if(!rows.length)return empty(box,"No notes match your search.");
+  $("notes-result-count").textContent="Showing "+rows.length+" of "+notes.length+" tasks or notes";
+  if(!notes.length)return empty(box,"No tasks or notes yet. Add a task to get started.");
+  if(!rows.length)return empty(box,"No tasks match these search and filter options.");
   box.textContent="";
   rows.forEach(function(note){
     var completed=note.status==="completed";
     var card=el("article","card task-note-card"),status=el("span","task-note-status "+(completed?"completed":"pending"),completed?"Completed":"Pending");
+    var assignee=el("span","task-note-assignee","Assigned to "+taskUserName(note.assignedTo||"all"));
     var body=el("p","task-note-body"+(completed?" completed":""),note.content);
     var metaText="Added "+noteTimestamp(note.createdAt);
     if(note.updatedAt!==note.createdAt)metaText+=" · Updated "+noteTimestamp(note.updatedAt);
@@ -1925,7 +2348,7 @@ function renderNotes(){
     action("View",function(){viewNote(note)});
     action("Edit",function(){editNote(note)});
     action("Delete",function(){deleteNote(note)},true);
-    card.append(status,body,meta,actions);box.appendChild(card);
+    card.append(status,assignee,body,meta,actions);box.appendChild(card);
   });
 }
 function toggleTaskNoteStatus(note,button){
@@ -1946,15 +2369,15 @@ function toggleTaskNoteStatus(note,button){
 function resetNoteForm(){
   editingNoteId=null;
   var form=$("note-form");form.reset();form.hidden=true;
-  $("note-form-title").textContent="Add a task or note";$("note-save").textContent="Save note";$("note-cancel-edit").hidden=true;
+  $("note-form-title").textContent="Add a task or note";$("note-save").textContent="Save task";$("note-cancel-edit").hidden=true;
 }
 function editNote(note){
   editingNoteId=note.id;
-  var form=$("note-form");form.elements.content.value=note.content;form.hidden=false;
+  var form=$("note-form");form.elements.content.value=note.content;form.elements.assignedTo.value=note.assignedTo||"all";form.hidden=false;
   $("note-form-title").textContent="Edit task or note";$("note-save").textContent="Save changes";$("note-cancel-edit").hidden=false;
   form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.content.focus();
 }
-function viewNote(note){openDialog("Task/Notes",note.content,"Close")}
+function viewNote(note){openDialog("Task/Notes",note.content+"\n\nAssigned to: "+taskUserName(note.assignedTo||"all")+"\nStatus: "+(note.status==="completed"?"Completed":"Pending"),"Close")}
 function saveTaskNote(form){
   var content=form.elements.content.value.trim();
   if(!content)return;
@@ -1962,14 +2385,53 @@ function saveTaskNote(form){
   var editing=Boolean(editingNoteId),button=$("note-save");
   button.disabled=true;button.textContent=editing?"Saving…":"Adding…";
   clientRequest(editing?"/api/notes/"+encodeURIComponent(editingNoteId):"/api/notes",{
-    method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:content})
+    method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:content,assignedTo:form.elements.assignedTo.value})
   },"Could not save note.")
     .then(function(){
-      $("note-message").textContent=editing?"Note updated.":"Note added.";
+      $("note-message").textContent=editing?"Task or note updated.":"Task or note added.";
       $("note-message").className="msg ok";resetNoteForm();return load();
     })
     .catch(function(error){$("note-message").textContent=error.message||"Could not save note.";$("note-message").className="msg err"})
-    .finally(function(){button.disabled=false;button.textContent=editingNoteId?"Save changes":"Save note"});
+    .finally(function(){button.disabled=false;button.textContent=editingNoteId?"Save changes":"Save task"});
+}
+function resetTaskUserForm(){
+  editingTaskUserId=null;
+  var form=$("task-user-form");form.reset();form.hidden=true;
+  $("task-user-save").textContent="Save user";
+}
+function editTaskUser(user){
+  editingTaskUserId=user.id;
+  var form=$("task-user-form");form.elements.name.value=user.name;form.hidden=false;
+  $("task-user-save").textContent="Save changes";
+  $("task-user-message").textContent="";$("task-user-message").className="msg";
+  form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.name.focus();
+}
+function saveTaskUser(form){
+  var name=form.elements.name.value.trim();
+  if(!name){$("task-user-message").textContent="Enter a user name.";$("task-user-message").className="msg err";return}
+  if(name.length>80){$("task-user-message").textContent="User names must be 80 characters or fewer.";$("task-user-message").className="msg err";return}
+  var editing=Boolean(editingTaskUserId),button=$("task-user-save");
+  button.disabled=true;button.textContent=editing?"Saving…":"Adding…";
+  clientRequest(editing?"/api/notes/users/"+encodeURIComponent(editingTaskUserId):"/api/notes/users",{
+    method:editing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name})
+  },"Could not save user.")
+    .then(function(){
+      resetTaskUserForm();
+      $("task-user-message").textContent=editing?"User updated.":"User added.";
+      $("task-user-message").className="msg ok";
+      return load();
+    })
+    .catch(function(error){$("task-user-message").textContent=error.message||"Could not save user.";$("task-user-message").className="msg err"})
+    .finally(function(){button.disabled=false;button.textContent=editingTaskUserId?"Save changes":"Save user"});
+}
+function deleteTaskUser(user){
+  openDialog("Delete "+user.name+"?","Remove this user from the Users list? Tasks assigned to "+user.name+" will be reassigned to all users, so they remain visible.","Delete user",function(){
+    return clientRequest("/api/notes/users/"+encodeURIComponent(user.id),{method:"DELETE"},"Could not delete user.")
+      .then(function(){
+        $("task-user-message").textContent=user.name+" deleted. Assigned tasks were moved to all users.";
+        $("task-user-message").className="msg ok";return load();
+      });
+  },true);
 }
 function deleteNote(note){
   openDialog("Delete this note permanently?","Delete this task or note? The text will be removed permanently; only a summary deletion record will remain.","Delete permanently",function(){
@@ -2386,8 +2848,9 @@ function uploadOldInvoice(form){
 }
 function render(){
   $("banner").hidden=!loadError;$("bannerText").textContent=loadError?(loadError+(loaded?" Showing last loaded data.":"")):"";
+  renderTaskUsers();
   var T=totals(),boxes=[$("d-list"),$("v-deposit").querySelector(".list"),$("v-expense").querySelector(".list"),$("deleted-list")];
-  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Tracker data could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));loadError?empty($("reminders-list"),"Reminders could not be loaded."):skeleton($("reminders-list"));loadError?empty($("notifications-list"),"Notifications could not be loaded."):skeleton($("notifications-list"));loadError?empty($("notes-list"),"Task notes could not be loaded."):skeleton($("notes-list"));renderDashboardCollections();return}
+  if(!loaded){boxes.forEach(function(b){loadError?empty(b,"Tracker data could not be loaded."):skeleton(b)});loadError?empty($("record-deleted-list"),"Deletion history could not be loaded."):skeleton($("record-deleted-list"));loadError?empty($("client-overview"),"Client records could not be loaded."):skeleton($("client-overview"));loadError?empty($("documents-list"),"Documents could not be loaded."):skeleton($("documents-list"));loadError?empty($("reminders-list"),"Reminders could not be loaded."):skeleton($("reminders-list"));loadError?empty($("notifications-list"),"Notifications could not be loaded."):skeleton($("notifications-list"));loadError?empty($("notes-list"),"Task notes could not be loaded."):skeleton($("notes-list"));renderDashboardCollections();renderAnalytics();return}
   $("d-bal").textContent=money(T.bal);
   $("d-dep").textContent=money(T.dep);$("d-exp").textContent=money(T.exp);
   renderDashboardCollections();
@@ -2400,8 +2863,8 @@ function render(){
   else table(boxes[0],newest.slice(0,8),[{h:"Date",cell:dateCell},{h:"Type",cell:function(td,o){typePill(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Actions",num:true,cell:function(td,o){var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewEntry(o.e)});edit.addEventListener("click",function(){editEntry(o.e)});remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(view,edit,remove)}}]);
   ["deposit","expense"].forEach(function(t,k){
     var allRows=newest.filter(function(o){return o.e.type===t}),list=allRows,box=boxes[1+k];
-    if(t==="expense")list=filterExpenseRows(allRows);
-    if(!list.length)return empty(box,t==="deposit"?"No deposits recorded yet.":allRows.length?"No expenses match these filters.":"No expenses recorded yet.");
+    list=filterLedgerRows(t,allRows);
+    if(!list.length)return empty(box,allRows.length?"No "+(t==="deposit"?"deposits":"expenses")+" match these filters.":"No "+(t==="deposit"?"deposits":"expenses")+" recorded yet.");
     historyPages[t]=Math.min(historyPages[t],Math.max(1,Math.ceil(list.length/pageSize)));
     var pageRows=list.slice((historyPages[t]-1)*pageSize,historyPages[t]*pageSize);
     table(box,pageRows,[{h:"Date",cell:dateCell},{h:"Amount",num:true,cell:function(td,o){amtCell(td,o.e)}},{h:"Note",cls:"note",cell:noteCell},{h:"Actions",num:true,cell:function(td,o){var view=el("button","inline-action","View"),edit=el("button","inline-action","Edit"),remove=el("button","inline-action danger","Delete");view.type=edit.type=remove.type="button";view.addEventListener("click",function(){viewEntry(o.e)});edit.addEventListener("click",function(){editEntry(o.e)});remove.setAttribute("aria-label","Delete entry "+String(o.e.id));remove.addEventListener("click",function(){del(o.e.id,remove,o.e.note||"this entry")});td.append(view,edit,remove)}}]);
@@ -2433,7 +2896,7 @@ function render(){
     var deletedPage=deletedRecords.slice((historyPages.permanentDeletions-1)*pageSize,historyPages.permanentDeletions*pageSize);
     table(recordDeletionBox,deletedPage,[
       {h:"Deleted at",cell:function(td,item){var date=new Date(item.deletedAt);td.textContent=Number.isNaN(date.getTime())?String(item.deletedAt):date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}},
-        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",credential:"Credential",deploymentServer:"Deployment server",deploymentProject:"Deployment project"})[item.recordType]||"Record"}},
+        {h:"Record type",cell:function(td,item){td.textContent=({entry:"Money entry",client:"Client",payment:"Client payment",clientInvoice:"Client invoice",document:"Document",reminder:"Reminder",note:"Task/Notes",taskUser:"User",credential:"Credential",deploymentServer:"Deployment server",deploymentProject:"Deployment project"})[item.recordType]||"Record"}},
       {h:"Record",cls:"note",cell:function(td,item){td.textContent=item.summary}},
       {h:"Details",cls:"note",cell:function(td,item){td.textContent=item.details||"—"}},
       {h:"Amount",num:true,cell:function(td,item){td.textContent=item.amount==null?"—":money(item.amount)}}
@@ -2445,7 +2908,231 @@ function render(){
   renderReminders();
   renderNotifications();
   renderNotes();
+  renderAnalytics();
   processReminderAlerts();
+}
+function analyticsDateMatches(value,from,to){
+  var date=String(value||"").slice(0,10);
+  return Boolean(date)&&(!from||date>=from)&&(!to||date<=to);
+}
+function analyticsSumCents(rows,key){
+  return rows.reduce(function(total,row){return total+cents(row[key]||0)},0);
+}
+function analyticsKpi(container,title,value,detail,tone){
+  var card=el("article","card analytics-kpi"),label=el("div","analytics-kpi-label",title);
+  var amount=el("div","analytics-kpi-value"+(tone?" "+tone:""),value),caption=el("div","analytics-kpi-detail",detail);
+  card.append(label,amount,caption);container.appendChild(card);
+}
+function analyticsStatRows(container,rows){
+  container.textContent="";
+  if(!rows.length)return empty(container,"No matching records in this period.");
+  rows.forEach(function(item){
+    var row=el("div","analytics-stat-row"),label=el("span","analytics-stat-label",item.label),value=el("strong","analytics-stat-value",item.value);
+    row.append(label,value);
+    if(item.detail)row.appendChild(el("span","analytics-stat-detail",item.detail));
+    if(Number.isFinite(item.percent)){
+      var track=el("div","analytics-progress"),fill=el("span");
+      fill.style.width=Math.max(0,Math.min(100,item.percent))+"%";
+      if(item.color)fill.style.backgroundColor=item.color;
+      track.appendChild(fill);row.appendChild(track);
+    }
+    container.appendChild(row);
+  });
+}
+function analyticsRankList(container,rows,emptyText){
+  container.textContent="";
+  if(!rows.length)return empty(container,emptyText);
+  rows.slice(0,5).forEach(function(item){
+    var row=el("div","analytics-rank-item");
+    row.append(el("span","analytics-rank-title",item.note||"No note recorded"),el("strong","analytics-rank-amount",money(item.amount)));
+    row.appendChild(el("span","analytics-rank-date",fmtDate(item.date)));
+    container.appendChild(row);
+  });
+}
+function analyticsMonthOrdinal(value){
+  var parts=value.split("-").map(Number);return parts[0]*12+parts[1]-1;
+}
+function analyticsMonthFromOrdinal(value){
+  var year=Math.floor(value/12),month=value-year*12+1;return String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0");
+}
+function renderAnalyticsMonthChart(rows,from,to){
+  var box=$("analytics-month-chart"),note=$("analytics-chart-note"),monthly={};
+  box.textContent="";note.textContent="";
+  rows.forEach(function(entry){
+    var month=entry.date.slice(0,7);if(!monthly[month])monthly[month]={deposit:0,expense:0};
+    monthly[month][entry.type]+=cents(entry.amount);
+  });
+  var dates=rows.map(function(entry){return entry.date}).sort();
+  if(!dates.length)return empty(box,"No ledger entries in the selected date range.");
+  var firstMonth=from?from.slice(0,7):dates[0].slice(0,7);
+  var lastMonth=to?to.slice(0,7):today().slice(0,7);
+  var firstOrdinal=analyticsMonthOrdinal(firstMonth),lastOrdinal=analyticsMonthOrdinal(lastMonth);
+  var totalMonths=Math.max(1,lastOrdinal-firstOrdinal+1),startOrdinal=Math.max(firstOrdinal,lastOrdinal-11);
+  var monthKeys=[];for(var ordinal=startOrdinal;ordinal<=lastOrdinal;ordinal++)monthKeys.push(analyticsMonthFromOrdinal(ordinal));
+  var maxValue=1;
+  monthKeys.forEach(function(month){var value=monthly[month]||{deposit:0,expense:0};maxValue=Math.max(maxValue,value.deposit,value.expense)});
+  box.setAttribute("role","img");
+  box.setAttribute("aria-label","Monthly deposits and expenses for "+monthKeys.map(monthLabel).join(", "));
+  monthKeys.forEach(function(month){
+    var data=monthly[month]||{deposit:0,expense:0},group=el("div","analytics-month-group");
+    var pair=el("div","analytics-month-pair");
+    [["deposit",data.deposit,"Deposits"],["expense",data.expense,"Expenses"]].forEach(function(item){
+      var bar=el("span","analytics-month-bar "+item[0]);
+      var value=item[1]/maxValue*100;
+      bar.style.height=item[1]?Math.max(2,value)+"%":"0%";
+      bar.title=item[2]+": "+money(item[1]/100)+" · "+monthLabel(month);
+      pair.appendChild(bar);
+    });
+    group.append(pair,el("span","analytics-month-label",monthLabel(month)));box.appendChild(group);
+  });
+  note.textContent=(totalMonths>12?"Showing the latest 12 of "+totalMonths+" months. ":"")
+    +"Hover over a bar for the exact amount. All amounts are in INR.";
+}
+function renderAnalytics(){
+  var error=$("analytics-error"),from=$("analytics-from").value,to=$("analytics-to").value;
+  if(!loaded){
+    error.hidden=!loadError;error.textContent=loadError?"Analytics could not load: "+loadError:"";
+    if(!loadError)skeleton($("analytics-kpis"));else $("analytics-kpis").textContent="";
+    ["analytics-month-chart","analytics-expense-mix","analytics-biggest-deposits","analytics-biggest-expenses","analytics-client-summary","analytics-invoice-summary","analytics-documents-summary","analytics-work-summary","analytics-system-summary"].forEach(function(id){loadError?empty($(id),"Analytics data could not be loaded."):skeleton($(id))});
+    return;
+  }
+  if(from&&to&&from>to){
+    error.hidden=false;error.textContent="The From date must be on or before the To date.";
+    $("analytics-kpis").textContent="";
+    ["analytics-month-chart","analytics-expense-mix","analytics-biggest-deposits","analytics-biggest-expenses","analytics-client-summary","analytics-invoice-summary","analytics-documents-summary","analytics-work-summary","analytics-system-summary"].forEach(function(id){empty($(id),"Choose a valid date range to view analytics.")});
+    return;
+  }
+  error.hidden=true;error.textContent="";
+  var rangeLabel=!from&&!to?"All recorded dates"
+    :!from?"All dates through "+fmtDate(to)
+    :"From "+fmtDate(from)+(to?" to "+fmtDate(to):" through today");
+  $("analytics-range-label").textContent="Showing "+rangeLabel;
+  var rangeEntries=entries.filter(function(entry){return analyticsDateMatches(entry.date,from,to)});
+  var deposits=rangeEntries.filter(function(entry){return entry.type==="deposit"});
+  var expenses=rangeEntries.filter(function(entry){return entry.type==="expense"});
+  var depositCents=analyticsSumCents(deposits,"amount"),expenseCents=analyticsSumCents(expenses,"amount");
+  var clientPayments=[];
+  clients.forEach(function(client){(client.payments||[]).forEach(function(payment){if(analyticsDateMatches(payment.date,from,to))clientPayments.push({client:client.name,date:payment.date,amount:payment.amount})})});
+  var clientPaymentCents=analyticsSumCents(clientPayments,"amount"),netCents=depositCents-expenseCents;
+  var kpis=$("analytics-kpis");kpis.textContent="";
+  analyticsKpi(kpis,"Deposited",money(depositCents/100),deposits.length+" ledger deposit"+(deposits.length===1?"":"s"),"g");
+  analyticsKpi(kpis,"Expenses",money(expenseCents/100),expenses.length+" ledger expense"+(expenses.length===1?"":"s"),"r");
+  analyticsKpi(kpis,"Ledger net movement",money(netCents/100),"Deposits minus expenses",netCents>=0?"g":"r");
+  analyticsKpi(kpis,"Client payments",money(clientPaymentCents/100),clientPayments.length+" payment"+(clientPayments.length===1?"":"s")+" logged separately");
+  renderAnalyticsMonthChart(rangeEntries,from,to);
+
+  var clientCharges=expenses.filter(isClientExpense),otherExpenses=expenses.filter(function(entry){return!isClientExpense(entry)});
+  var clientChargeCents=analyticsSumCents(clientCharges,"amount"),otherExpenseCents=analyticsSumCents(otherExpenses,"amount");
+  analyticsStatRows($("analytics-expense-mix"),[
+    {label:"Client / visit charges",value:money(clientChargeCents/100),detail:clientCharges.length+" expenses · refund-related notes",percent:expenseCents?clientChargeCents/expenseCents*100:0,color:"#D8524F"},
+    {label:"Other expenses",value:money(otherExpenseCents/100),detail:otherExpenses.length+" expenses",percent:expenseCents?otherExpenseCents/expenseCents*100:0,color:"#F59A98"}
+  ]);
+  deposits.sort(function(a,b){return cents(b.amount)-cents(a.amount)});
+  expenses.sort(function(a,b){return cents(b.amount)-cents(a.amount)});
+  analyticsRankList($("analytics-biggest-deposits"),deposits,"No deposits in this period.");
+  analyticsRankList($("analytics-biggest-expenses"),expenses,"No expenses in this period.");
+
+  var activeClients=clients.filter(function(client){return !client.timeline||client.timeline.expiryStatus!=="expired"}).length;
+  var nearDates=clients.reduce(function(total,client){return total+((client.timeline&&Array.isArray(client.timeline.nearDates))?client.timeline.nearDates.length:0)},0);
+  var expiredClients=clients.filter(function(client){return client.timeline&&client.timeline.expiryStatus==="expired"}).length;
+  var paymentCountInRange=clients.reduce(function(total,client){return total+(client.payments||[]).filter(function(payment){return analyticsDateMatches(payment.date,from,to)}).length},0);
+  analyticsStatRows($("analytics-client-summary"),[
+    {label:"Clients on record",value:String(clients.length)},
+    {label:"Not expired",value:String(activeClients),detail:"Based on each client's current expiry date"},
+    {label:"Near timeline dates",value:String(nearDates),detail:"Payment or expiry dates within 7 days"},
+    {label:"Expired clients",value:String(expiredClients)},
+    {label:"Client payments in period",value:money(clientPaymentCents/100),detail:paymentCountInRange+" payment records"}
+  ]);
+
+  var clientInvoices=[];
+  clients.forEach(function(client){(client.invoices||[]).forEach(function(invoice){if(analyticsDateMatches(invoice.issuedOn,from,to))clientInvoices.push(invoice)})});
+  var draftInvoices=clientInvoices.filter(function(invoice){return!invoice.sent}),sentInvoices=clientInvoices.filter(function(invoice){return invoice.sent&&!invoice.cleared}),clearedInvoices=clientInvoices.filter(function(invoice){return invoice.cleared});
+  analyticsStatRows($("analytics-invoice-summary"),[
+    {label:"Invoices issued in range",value:String(clientInvoices.length),detail:"Total billed "+money(analyticsSumCents(clientInvoices,"amount")/100)},
+    {label:"Draft",value:String(draftInvoices.length),detail:money(analyticsSumCents(draftInvoices,"amount")/100)},
+    {label:"Sent · awaiting clearance",value:String(sentInvoices.length),detail:money(analyticsSumCents(sentInvoices,"amount")/100)},
+    {label:"Cleared",value:String(clearedInvoices.length),detail:money(analyticsSumCents(clearedInvoices,"amount")/100)}
+  ]);
+  var periodDocuments=documents.filter(function(document){return analyticsDateMatches(document.issueDate||document.createdAt,from,to)});
+  var documentTypeTotals={invoice:0,quotation:0,srs:0,other:0};
+  periodDocuments.forEach(function(document){documentTypeTotals[document.type]=(documentTypeTotals[document.type]||0)+1});
+  analyticsStatRows($("analytics-documents-summary"),[
+    {label:"PDF records",value:String(periodDocuments.length),detail:"Known document amounts total "+money(analyticsSumCents(periodDocuments.filter(function(document){return document.amount!=null}),"amount")/100)},
+    {label:"Invoices",value:String(documentTypeTotals.invoice)},
+    {label:"Quotations",value:String(documentTypeTotals.quotation)},
+    {label:"SRS / other",value:String(documentTypeTotals.srs+documentTypeTotals.other)}
+  ]);
+
+  var pendingTasks=notes.filter(function(note){return note.status==="pending"}),completedTasks=notes.filter(function(note){return note.status==="completed"});
+  var scheduledReminders=reminders.filter(function(reminder){return reminder.status==="scheduled"});
+  var overdueReminders=scheduledReminders.filter(function(reminder){return reminderStatus(reminder).label==="Overdue"});
+  var workRows=[
+    {label:"Users",value:String(taskUsers.length)},
+    {label:"Pending tasks",value:String(pendingTasks.length)},
+    {label:"Completed tasks",value:String(completedTasks.length)},
+    {label:"Shared tasks",value:String(notes.filter(function(note){return note.assignedTo==="all"}).length)}
+  ];
+  taskUsers.forEach(function(user){workRows.push({label:user.name+" tasks",value:String(notes.filter(function(note){return note.assignedTo===user.id}).length)})});
+  workRows.push({label:"Scheduled reminders",value:String(scheduledReminders.length)});
+  workRows.push({label:"Overdue reminders",value:String(overdueReminders.length)});
+  workRows.push({label:"Completed reminders",value:String(reminders.filter(function(reminder){return reminder.status==="completed"}).length)});
+  workRows.push({label:"Canceled reminders",value:String(reminders.filter(function(reminder){return reminder.status==="canceled"}).length)});
+  workRows.push({label:"Unread notifications",value:String(reminderNotifications.filter(function(item){return!item.acknowledgedAt}).length)});
+  analyticsStatRows($("analytics-work-summary"),workRows);
+
+  var system=$("analytics-system-summary");system.textContent="";
+  var connected=deploymentServers.filter(function(server){return server.lastTest&&server.lastTest.status==="connected"}).length;
+  var failed=deploymentServers.filter(function(server){return server.lastTest&&server.lastTest.status!=="connected"}).length;
+  var neverTested=deploymentServers.filter(function(server){return!server.lastTest}).length;
+  var deploymentDetails=analyticsDeploymentState==="idle"?"Open Analytics to load deployment records"
+    :analyticsDeploymentState==="loading"?"Loading deployment records…"
+    :analyticsDeploymentState==="error"?"Deployment records unavailable: "+analyticsDeploymentError
+    :connected+" connected · "+failed+" failed · "+neverTested+" not tested";
+  [
+    {value:analyticsDeploymentState==="loaded"?String(deploymentServers.length):"—",label:"Deployment servers · "+deploymentDetails},
+    {value:analyticsDeploymentState==="loaded"?String(deploymentProjects.length):"—",label:"Saved deployment projects"},
+    {value:String(reminderNotifications.filter(function(item){return!item.acknowledgedAt}).length),label:"Unread notifications"},
+    {value:credentialsVaultToken?String(credentials.length):"Locked",label:credentialsVaultToken?"Vault items · count only":"Credentials vault · contents excluded"}
+  ].forEach(function(item){var card=el("div","analytics-system-stat");card.append(el("strong","",item.value),el("span","",item.label));system.appendChild(card)});
+}
+function loadAnalyticsDeployments(force){
+  if(analyticsDeploymentState==="loading")return analyticsDeploymentPromise||Promise.resolve();
+  if(!force&&analyticsDeploymentState==="loaded")return Promise.resolve();
+  analyticsDeploymentState="loading";analyticsDeploymentError="";renderAnalytics();
+  analyticsDeploymentPromise=Promise.all([
+    deploymentRequest("/api/deployment-servers",{},"Could not load deployment servers."),
+    deploymentRequest("/api/deployment-projects",{},"Could not load deployment projects.")
+  ]).then(function(data){
+    if(!Array.isArray(data[0])||!Array.isArray(data[1]))throw new Error("Unexpected deployment response.");
+    deploymentServers=data[0];deploymentProjects=data[1];analyticsDeploymentState="loaded";renderAnalytics();
+  }).catch(function(error){
+    analyticsDeploymentState="error";analyticsDeploymentError=error.message||"Could not load deployment records.";renderAnalytics();
+  }).finally(function(){
+    analyticsDeploymentPromise=null;
+  });
+  return analyticsDeploymentPromise;
+}
+function initializeAnalyticsControls(){
+  var end=today(),month=new Date(end.slice(0,7)+"-01T00:00:00Z");
+  month.setUTCMonth(month.getUTCMonth()-11);
+  $("analytics-from").value=month.toISOString().slice(0,7)+"-01";
+  $("analytics-to").value=end;
+  $("analytics-month").value="";
+}
+function setAnalyticsPeriod(){
+  var period=$("analytics-period").value,end=today(),start="";
+  if(period==="custom"){renderAnalytics();return}
+  $("analytics-month").value="";
+  if(period==="all"){
+    $("analytics-from").value="";$("analytics-to").value=end;renderAnalytics();return;
+  }
+  if(period==="ytd")start=end.slice(0,4)+"-01-01";
+  else if(period==="90days"){
+    var date=new Date(end+"T00:00:00Z");date.setUTCDate(date.getUTCDate()-89);start=date.toISOString().slice(0,10);
+  }else{
+    var month=new Date(end.slice(0,7)+"-01T00:00:00Z");month.setUTCMonth(month.getUTCMonth()-11);start=month.toISOString().slice(0,7)+"-01";
+  }
+  $("analytics-from").value=start;$("analytics-to").value=end;renderAnalytics();
 }
 function deploymentRequest(url,options,fallback){
   options=options||{};
@@ -3355,13 +4042,14 @@ function confirmDeleteDeploymentProject(project){
   },true);
 }
 function show(v){
-  if(!["dashboard","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].includes(v))v="dashboard";
+  if(!["dashboard","analytics","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].includes(v))v="dashboard";
   if(v==="credentials"||activeView==="credentials")lockCredentialsVault("",true);
   document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   document.querySelectorAll("main .view").forEach(function(s){s.hidden=s.id!=="v-"+v});
   if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);
   activeView=v;
   if(v==="notifications")updatePushStatus();
+  if(v==="analytics")loadAnalyticsDeployments();
   if(v==="deployments"){loadDeploymentPublicIp();loadDeploymentProjects(true)}
 }
 function showLogin(message,isError){
@@ -3374,7 +4062,7 @@ function showLogin(message,isError){
 }
 function showTracker(){
   $("login-screen").hidden=true;$("tracker-app").hidden=false;
-  var h=location.hash.slice(1);show(["dashboard","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
+  var h=location.hash.slice(1);show(["dashboard","analytics","deposit","expense","notes","clients","documents","credentials","deployments","reminders","notifications"].indexOf(h)>=0?h:"dashboard");
   triggerDateOnlyReminders().catch(function(error){$("reminder-message").textContent=error.message||"Could not check date-only reminders."; $("reminder-message").className="msg err"}).finally(function(){load()});
   updatePushStatus();
 }
@@ -3408,12 +4096,12 @@ $("client-cancel").addEventListener("click",function(){
 });
 $("client-back").addEventListener("click",function(){resetPaymentEditor();resetClientInvoiceEditor();selectedClientId=null;clientRecordTab="payments";historyPages.clientPayments=1;historyPages.clientInvoices=1;renderClients()});
 $("client-search").addEventListener("input",function(event){clientListState.search=event.currentTarget.value;renderClientList()});
-[["client-cycle-filter","cycle"],["client-payment-filter","payments"],["client-invoice-filter","invoiceStatus"],["client-sort-by","sortBy"],["client-sort-order","sortOrder"]].forEach(function(pair){
+[["client-product-filter","productService"],["client-cycle-filter","cycle"],["client-payment-filter","payments"],["client-invoice-filter","invoiceStatus"],["client-sort-by","sortBy"],["client-sort-order","sortOrder"]].forEach(function(pair){
   $(pair[0]).addEventListener("change",function(event){clientListState[pair[1]]=event.currentTarget.value;renderClientList()});
 });
 $("client-filter-reset").addEventListener("click",function(){
-  clientListState={search:"",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
-  $("client-search").value="";$("client-cycle-filter").value="all";$("client-payment-filter").value="all";$("client-invoice-filter").value="all";$("client-sort-by").value="startedOn";$("client-sort-order").value="desc";
+  clientListState={search:"",productService:"all",cycle:"all",payments:"all",invoiceStatus:"all",sortBy:"startedOn",sortOrder:"desc"};
+  $("client-search").value="";$("client-product-filter").value="all";$("client-cycle-filter").value="all";$("client-payment-filter").value="all";$("client-invoice-filter").value="all";$("client-sort-by").value="startedOn";$("client-sort-order").value="desc";
   renderClientList();$("client-search").focus();
 });
 $("client-form").addEventListener("submit",function(event){event.preventDefault();saveClient(event.currentTarget)});
@@ -3484,12 +4172,21 @@ $("note-add-button").addEventListener("click",function(){
   resetNoteForm();$("note-message").textContent="";$("note-message").className="msg";
   $("note-form").hidden=false;$("note-form").scrollIntoView({behavior:"smooth",block:"start"});$("note-form").elements.content.focus();
 });
+$("task-user-add").addEventListener("click",function(){
+  resetTaskUserForm();$("task-user-message").textContent="";$("task-user-message").className="msg";
+  var form=$("task-user-form");form.hidden=false;form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.name.focus();
+});
+$("task-user-form").addEventListener("submit",function(event){event.preventDefault();saveTaskUser(event.currentTarget)});
+$("task-user-cancel").addEventListener("click",resetTaskUserForm);
 $("note-form").addEventListener("submit",function(event){event.preventDefault();saveTaskNote(event.currentTarget)});
 $("note-cancel-edit").addEventListener("click",resetNoteForm);
 $("notes-search").addEventListener("input",function(event){noteListState.search=event.currentTarget.value;renderNotes()});
+$("notes-user-filter").addEventListener("change",function(event){noteListState.assignedTo=event.currentTarget.value;renderNotes()});
+$("notes-status-filter").addEventListener("change",function(event){noteListState.status=event.currentTarget.value;renderNotes()});
 $("notes-sort").addEventListener("change",function(event){noteListState.sort=event.currentTarget.value;renderNotes()});
 $("notes-filter-reset").addEventListener("click",function(){
-  noteListState={search:"",sort:"oldest"};$("notes-search").value="";$("notes-sort").value="oldest";renderNotes();
+  noteListState={search:"",assignedTo:"all",status:"all",sort:"oldest"};
+  $("notes-search").value="";$("notes-user-filter").value="all";$("notes-status-filter").value="all";$("notes-sort").value="oldest";renderNotes();
 });
 $("credentials-unlock-form").addEventListener("submit",function(event){event.preventDefault();unlockCredentialsVault(event.currentTarget)});
 $("credential-lock-button").addEventListener("click",function(){lockCredentialsVault("Vault locked.",true)});
@@ -3573,6 +4270,23 @@ $("deployment-copy-ip").addEventListener("click",function(){
 $("push-enable").addEventListener("click",enableBrowserPush);
 $("push-disable").addEventListener("click",disableBrowserPush);
 $("reminder-alert-ok").addEventListener("click",acknowledgeReminderAlert);
+ $("analytics-period").addEventListener("change",setAnalyticsPeriod);
+ $("analytics-month").addEventListener("change",function(){
+   var selected=monthDateRange(this.value);if(!selected)return;
+   $("analytics-from").value=selected.from;$("analytics-to").value=selected.to;
+   $("analytics-period").value="custom";renderAnalytics();
+ });
+ ["analytics-from","analytics-to"].forEach(function(id){
+   $(id).addEventListener("input",function(){$("analytics-period").value="custom";$("analytics-month").value="";renderAnalytics()});
+   $(id).addEventListener("change",function(){$("analytics-period").value="custom";$("analytics-month").value="";renderAnalytics()});
+ });
+ $("analytics-reset").addEventListener("click",function(){$("analytics-period").value="last12";setAnalyticsPeriod()});
+ $("analytics-refresh").addEventListener("click",function(event){
+   var button=event.currentTarget;
+   button.disabled=true;button.textContent="Refreshing…";analyticsDeploymentState="idle";
+   load().then(function(){return loadAnalyticsDeployments(true)})
+     .finally(function(){button.disabled=false;button.textContent="Refresh data"});
+ });
 document.querySelectorAll("nav button[data-view]").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.view);load()})});
 $("sidebar-toggle").addEventListener("click",function(){
   sidebarCollapsed=!sidebarCollapsed;
@@ -3580,6 +4294,7 @@ $("sidebar-toggle").addEventListener("click",function(){
   applySidebarState();
 });
 initializeDashboardCollectionControls();
+initializeAnalyticsControls();
 applySidebarState();
 $("retry").addEventListener("click",function(){load()});
 window.addEventListener("hashchange",function(){if(!$("tracker-app").hidden){show(location.hash.slice(1));load()}});

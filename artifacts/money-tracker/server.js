@@ -94,6 +94,8 @@ function valid(entry) {
 }
 
 const cycles = ['monthly', 'quarterly', 'yearly'];
+const clientDateTimeZone = 'Asia/Kolkata';
+const clientNearDays = 7;
 function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -183,6 +185,74 @@ function clientFields(body) {
     paymentCycle: body.paymentCycle, startedOn: body.startedOn, expectedAmount: body.expectedAmount };
 }
 
+function clientMonthOrdinal(value) {
+  const [year, month] = value.split('-').map(Number);
+  return year * 12 + month - 1;
+}
+
+function clientMonthAfter(value, count) {
+  const ordinal = clientMonthOrdinal(value) + count;
+  const year = Math.floor(ordinal / 12);
+  return `${String(year).padStart(4, '0')}-${String(ordinal - year * 12 + 1).padStart(2, '0')}`;
+}
+
+function clientDateInMonth(month, day) {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return `${month}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+function clientDaysUntil(from, to) {
+  const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+  const [toYear, toMonth, toDay] = to.split('-').map(Number);
+  return Math.round((Date.UTC(toYear, toMonth - 1, toDay) - Date.UTC(fromYear, fromMonth - 1, fromDay)) / 86_400_000);
+}
+
+function nextClientPaymentDate(client, asOf) {
+  const months = client.paymentCycle === 'yearly' ? 12 : client.paymentCycle === 'quarterly' ? 3 : 1;
+  const latest = client.payments.slice().sort((a, b) =>
+    b.periodEnd.localeCompare(a.periodEnd) || b.date.localeCompare(a.date))[0] || null;
+  const anchorDate = latest ? latest.date : client.startedOn;
+  const anchorDay = Number(anchorDate.slice(8, 10));
+  let dueMonth;
+  if (latest) {
+    dueMonth = clientMonthAfter(latest.periodEnd, 1);
+  } else {
+    const elapsedMonths = Math.max(0, clientMonthOrdinal(asOf.slice(0, 7)) - clientMonthOrdinal(client.startedOn.slice(0, 7)));
+    dueMonth = clientMonthAfter(client.startedOn.slice(0, 7), Math.floor(elapsedMonths / months) * months);
+  }
+  let dueDate = clientDateInMonth(dueMonth, anchorDay);
+  let attempts = 0;
+  while (dueDate < asOf && attempts < 240) {
+    dueMonth = clientMonthAfter(dueMonth, months);
+    dueDate = clientDateInMonth(dueMonth, anchorDay);
+    attempts += 1;
+  }
+  return dueDate;
+}
+
+function clientTimeline(client, asOf) {
+  const paymentDate = nextClientPaymentDate(client, asOf);
+  const paymentDays = clientDaysUntil(asOf, paymentDate);
+  const expiryDays = client.expiryDate ? clientDaysUntil(asOf, client.expiryDate) : null;
+  const nearDates = [];
+  if (paymentDays >= 0 && paymentDays <= clientNearDays) {
+    nearDates.push({ type: 'payment', date: paymentDate, days: paymentDays });
+  }
+  if (expiryDays !== null && expiryDays >= 0 && expiryDays <= clientNearDays) {
+    nearDates.push({ type: 'expiry', date: client.expiryDate, days: expiryDays });
+  }
+  return {
+    paymentDate,
+    paymentStatus: paymentDays <= clientNearDays ? 'near' : 'upcoming',
+    paymentDays,
+    expiryDate: client.expiryDate,
+    expiryStatus: expiryDays === null ? null : expiryDays < 0 ? 'expired' : expiryDays <= clientNearDays ? 'near' : 'upcoming',
+    expiryDays,
+    nearDates
+  };
+}
+
 function validPeriod(body) {
   return validMonth(body.periodStart) && validMonth(body.periodEnd) && body.periodStart <= body.periodEnd;
 }
@@ -242,13 +312,18 @@ function validReminder(reminder) {
 
 function validReminderNotification(notification) {
   const deploymentFailure = notification?.type === 'deployment';
+  const clientDateAlert = notification?.type === 'client';
   return Boolean(notification && typeof notification.id === 'string' && notification.id
     && typeof notification.reminderId === 'string' && notification.reminderId
     && typeof notification.title === 'string' && notification.title.length <= 160
     && (deploymentFailure
       ? typeof notification.deploymentProjectId === 'string' && notification.deploymentProjectId.length <= 100
         && typeof notification.message === 'string' && notification.message.length <= 500
-      : reminderTypes.includes(notification.type))
+      : clientDateAlert
+        ? typeof notification.clientId === 'string' && notification.clientId.length <= 100
+          && ['payment', 'expiry'].includes(notification.clientDateType)
+          && typeof notification.message === 'string' && notification.message.length <= 500
+        : reminderTypes.includes(notification.type))
     && validDate(notification.date)
     && (notification.time === null || validTime(notification.time))
     && typeof notification.createdAt === 'string' && Number.isFinite(Date.parse(notification.createdAt))
@@ -352,16 +427,38 @@ function validTaskNote(note) {
   return Boolean(note && typeof note.id === 'string' && note.id
     && typeof note.content === 'string' && note.content.trim() && note.content.length <= 3000
     && ['pending', 'completed'].includes(note.status)
+    && typeof note.assignedTo === 'string' && note.assignedTo.length > 0
     && typeof note.createdAt === 'string' && Number.isFinite(Date.parse(note.createdAt))
     && typeof note.updatedAt === 'string' && Number.isFinite(Date.parse(note.updatedAt)));
 }
 
-function taskNoteFields(body, existingStatus = 'pending') {
+const initialTaskUserNames = ['Aniket', 'Abhijeet', 'Sairaj', 'Sejal'];
+function createInitialTaskUsers() {
+  const now = new Date().toISOString();
+  return initialTaskUserNames.map(name => ({ id: randomUUID(), name, createdAt: now, updatedAt: now }));
+}
+
+function validTaskUser(user) {
+  return Boolean(user && typeof user.id === 'string' && user.id
+    && typeof user.name === 'string' && user.name.trim() && user.name.length <= 80
+    && typeof user.createdAt === 'string' && Number.isFinite(Date.parse(user.createdAt))
+    && typeof user.updatedAt === 'string' && Number.isFinite(Date.parse(user.updatedAt)));
+}
+
+function taskUserFields(body) {
+  if (!body || typeof body !== 'object' || typeof body.name !== 'string') return null;
+  const name = body.name.trim();
+  return name && name.length <= 80 ? { name } : null;
+}
+
+function taskNoteFields(body, existingStatus = 'pending', existingAssignee = 'all') {
   if (!body || typeof body !== 'object') return null;
   const content = typeof body.content === 'string' ? body.content.trim() : '';
   const status = body.status === undefined ? existingStatus : body.status;
-  if (!content || content.length > 3000 || !['pending', 'completed'].includes(status)) return null;
-  return { content, status };
+  const assignedTo = body.assignedTo === undefined ? existingAssignee : body.assignedTo;
+  if (!content || content.length > 3000 || !['pending', 'completed'].includes(status)
+      || typeof assignedTo !== 'string' || !assignedTo) return null;
+  return { content, status, assignedTo };
 }
 
 const credentialCategories = ['account', 'server', 'database', 'network', 'other'];
@@ -441,7 +538,7 @@ function decryptCredential(record, key) {
   return { id: record.id, ...payload, createdAt: record.createdAt, updatedAt: record.updatedAt };
 }
 
-const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'credential', 'deploymentServer', 'deploymentProject'];
+const permanentDeletionTypes = ['entry', 'client', 'payment', 'clientInvoice', 'document', 'reminder', 'note', 'taskUser', 'credential', 'deploymentServer', 'deploymentProject'];
 function validPermanentDeletion(record) {
   return Boolean(record && typeof record.id === 'string' && record.id
     && permanentDeletionTypes.includes(record.recordType)
@@ -462,7 +559,7 @@ function safeOriginalName(value) {
 function normalizeStore(data) {
   const store = Array.isArray(data) ? {
     entries: data, deletionLog: [], recordDeletionLog: [], clients: [], documents: [],
-    reminders: [], notifications: [], pushSubscriptions: [], notes: [], credentialsVaultSalt: '', credentials: [],
+    reminders: [], notifications: [], pushSubscriptions: [], notes: [], taskUsers: createInitialTaskUsers(), credentialsVaultSalt: '', credentials: [],
     deploymentServers: [],
     deploymentProjects: []
   } : {
@@ -473,7 +570,8 @@ function normalizeStore(data) {
     reminders: data.reminders || [],
     notifications: data.notifications || [],
     pushSubscriptions: data.pushSubscriptions || [],
-    notes: (data.notes || []).map(note => ({ ...note, status: note.status || 'pending' })),
+    notes: (data.notes || []).map(note => ({ ...note, status: note.status || 'pending', assignedTo: note.assignedTo || 'all' })),
+    taskUsers: data.taskUsers === undefined ? createInitialTaskUsers() : data.taskUsers,
     credentialsVaultSalt: data.credentialsVaultSalt || '',
     credentials: data.credentials || [],
     deploymentServers: data.deploymentServers || [],
@@ -483,7 +581,7 @@ function normalizeStore(data) {
       || !Array.isArray(store.recordDeletionLog)
       || !Array.isArray(store.clients) || !Array.isArray(store.documents)
       || !Array.isArray(store.reminders) || !Array.isArray(store.notifications) || !Array.isArray(store.pushSubscriptions)
-      || !Array.isArray(store.notes) || !Array.isArray(store.credentials) || !Array.isArray(store.deploymentServers)
+      || !Array.isArray(store.notes) || !Array.isArray(store.taskUsers) || !Array.isArray(store.credentials) || !Array.isArray(store.deploymentServers)
       || !Array.isArray(store.deploymentProjects)
       || (store.credentialsVaultSalt !== '' && !validVaultSalt(store.credentialsVaultSalt))
       || (store.credentials.length > 0 && !validVaultSalt(store.credentialsVaultSalt))
@@ -512,9 +610,13 @@ function normalizeStore(data) {
       || new Set(store.reminders.map(reminder => reminder.id)).size !== store.reminders.length
       || store.notifications.some(notification => !validReminderNotification(notification))
       || new Set(store.notifications.map(notification => notification.id)).size !== store.notifications.length
+      || store.taskUsers.some(user => !validTaskUser(user))
+      || new Set(store.taskUsers.map(user => user.id)).size !== store.taskUsers.length
+      || new Set(store.taskUsers.map(user => user.name.trim().toLocaleLowerCase('en-IN'))).size !== store.taskUsers.length
       || store.pushSubscriptions.some(subscription => !validPushSubscription(subscription))
       || new Set(store.pushSubscriptions.map(subscription => subscription.endpoint)).size !== store.pushSubscriptions.length
-      || store.notes.some(note => !validTaskNote(note))
+      || store.notes.some(note => !validTaskNote(note)
+        || (note.assignedTo !== 'all' && !store.taskUsers.some(user => user.id === note.assignedTo)))
       || new Set(store.notes.map(note => note.id)).size !== store.notes.length) {
     throw new Error('MongoDB contains invalid tracker records or encrypted credentials.');
   }
@@ -592,6 +694,59 @@ function notificationForReminder(reminder, createdAt = new Date().toISOString())
   };
 }
 
+function reconcileClientDateNotifications(store, now = new Date()) {
+  const asOf = localDateForZone(now, clientDateTimeZone);
+  const createdAt = now.toISOString();
+  const timelines = new Map(store.clients.map(client => [client.id, clientTimeline(client, asOf)]));
+  let changed = false;
+  const created = [];
+
+  store.notifications.forEach(notification => {
+    if (notification.type !== 'client' || notification.acknowledgedAt) return;
+    const client = store.clients.find(item => item.id === notification.clientId);
+    if (!client) {
+      notification.acknowledgedAt = createdAt;
+      changed = true;
+      return;
+    }
+    const timeline = timelines.get(client.id);
+    const currentDate = notification.clientDateType === 'payment' ? timeline.paymentDate : timeline.expiryDate;
+    if (notification.date >= asOf && currentDate !== notification.date) {
+      notification.acknowledgedAt = createdAt;
+      changed = true;
+    }
+  });
+
+  store.clients.forEach(client => {
+    const timeline = timelines.get(client.id);
+    timeline.nearDates.forEach(item => {
+      const reminderId = `client:${client.id}:${item.type}:${item.date}`;
+      if (store.notifications.some(notification => notification.reminderId === reminderId)) return;
+      const label = item.type === 'payment' ? 'payment or renewal' : 'expiry';
+      const when = item.days === 0 ? 'today' : `in ${item.days} day${item.days === 1 ? '' : 's'}`;
+      const notification = {
+        id: randomUUID(),
+        reminderId,
+        clientId: client.id,
+        clientDateType: item.type,
+        title: `${client.name}: ${item.type === 'payment' ? 'payment' : 'expiry'} near`.slice(0, 160),
+        type: 'client',
+        message: `${client.name}'s ${label} date is ${item.date} (${when}).`,
+        date: item.date,
+        time: null,
+        createdAt,
+        acknowledgedAt: null
+      };
+      store.notifications.unshift(notification);
+      created.push(notification);
+      changed = true;
+    });
+  });
+
+  if (changed) store.notifications = store.notifications.slice(0, 500);
+  return { changed, created };
+}
+
 function acknowledgeReminderNotifications(store, reminderId, timestamp = new Date().toISOString()) {
   store.notifications.forEach(notification => {
     if (notification.reminderId === reminderId && !notification.acknowledgedAt) notification.acknowledgedAt = timestamp;
@@ -628,6 +783,7 @@ async function dispatchTimedReminders() {
   try {
     const store = readStore();
     const now = Date.now();
+    const nowDate = new Date(now);
     const dueNotifications = [];
     store.reminders.forEach(reminder => {
       if (reminder.status !== 'scheduled' || !reminder.time || reminder.notifiedAt) return;
@@ -639,7 +795,8 @@ async function dispatchTimedReminders() {
       store.notifications.unshift(notification);
       dueNotifications.push(notification);
     });
-    if (dueNotifications.length) {
+    const clientDispatch = reconcileClientDateNotifications(store, nowDate);
+    if (dueNotifications.length || clientDispatch.changed) {
       store.notifications = store.notifications.slice(0, 500);
       await save(store);
       await sendReminderPushes(dueNotifications, store.pushSubscriptions);
@@ -1091,7 +1248,10 @@ app.delete('/api/entries/:id', (req, res) => {
 });
 
 app.use('/api/clients', requireLogin);
-app.get('/api/clients', (_req, res) => res.json(readStore().clients));
+app.get('/api/clients', (_req, res) => {
+  const asOf = localDateForZone(new Date(), clientDateTimeZone);
+  res.json(readStore().clients.map(client => ({ ...client, timeline: clientTimeline(client, asOf) })));
+});
 app.post('/api/clients', (req, res) => {
   const fields = clientFields(req.body);
   if (!fields) return res.status(400).json({ error: 'Enter a client name, valid payment cycle, start date, and non-negative expected amount.' });
@@ -1406,11 +1566,62 @@ app.delete('/api/reminders/:id', (req, res) => {
 });
 
 app.use('/api/notes', requireLogin);
+app.get('/api/notes/users', (_req, res) => res.json(readStore().taskUsers));
+app.post('/api/notes/users', (req, res) => {
+  const fields = taskUserFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Enter a user name of up to 80 characters.' });
+  const store = readStore();
+  if (store.taskUsers.some(user => user.name.toLocaleLowerCase('en-IN') === fields.name.toLocaleLowerCase('en-IN'))) {
+    return res.status(409).json({ error: 'A user with this name already exists.' });
+  }
+  const now = new Date().toISOString();
+  const user = { id: randomUUID(), ...fields, createdAt: now, updatedAt: now };
+  store.taskUsers.push(user);
+  save(store);
+  res.status(201).json(user);
+});
+app.put('/api/notes/users/:id', (req, res) => {
+  const fields = taskUserFields(req.body);
+  if (!fields) return res.status(400).json({ error: 'Enter a user name of up to 80 characters.' });
+  const store = readStore();
+  const user = store.taskUsers.find(item => item.id === req.params.id);
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+  if (store.taskUsers.some(item => item.id !== user.id
+      && item.name.toLocaleLowerCase('en-IN') === fields.name.toLocaleLowerCase('en-IN'))) {
+    return res.status(409).json({ error: 'A user with this name already exists.' });
+  }
+  user.name = fields.name;
+  user.updatedAt = new Date().toISOString();
+  save(store);
+  res.json(user);
+});
+app.delete('/api/notes/users/:id', (req, res) => {
+  const store = readStore();
+  const index = store.taskUsers.findIndex(item => item.id === req.params.id);
+  if (index < 0) return res.status(404).json({ error: 'User not found.' });
+  const [user] = store.taskUsers.splice(index, 1);
+  const now = new Date().toISOString();
+  let reassignedCount = 0;
+  for (const note of store.notes) {
+    if (note.assignedTo === user.id) {
+      note.assignedTo = 'all';
+      note.updatedAt = now;
+      reassignedCount += 1;
+    }
+  }
+  logPermanentDeletion(store, 'taskUser', user.id, user.name, null,
+    `${reassignedCount} assigned task${reassignedCount === 1 ? '' : 's'} moved to all users`);
+  save(store);
+  res.status(204).end();
+});
 app.get('/api/notes', (_req, res) => res.json(readStore().notes));
 app.post('/api/notes', (req, res) => {
   const fields = taskNoteFields(req.body);
-  if (!fields) return res.status(400).json({ error: 'Write a note of up to 3,000 characters.' });
   const store = readStore();
+  if (!fields) return res.status(400).json({ error: 'Write a task or note of up to 3,000 characters and choose a valid user assignment.' });
+  if (fields.assignedTo !== 'all' && !store.taskUsers.some(user => user.id === fields.assignedTo)) {
+    return res.status(400).json({ error: 'Choose a user that is still in the Users list.' });
+  }
   const now = new Date().toISOString();
   const note = { id: randomUUID(), ...fields, createdAt: now, updatedAt: now };
   store.notes.push(note);
@@ -1421,10 +1632,14 @@ app.put('/api/notes/:id', (req, res) => {
   const store = readStore();
   const note = store.notes.find(item => item.id === req.params.id);
   if (!note) return res.status(404).json({ error: 'Note not found.' });
-  const fields = taskNoteFields(req.body, note.status);
-  if (!fields) return res.status(400).json({ error: 'Write a note of up to 3,000 characters and choose pending or completed.' });
+  const fields = taskNoteFields(req.body, note.status, note.assignedTo);
+  if (!fields) return res.status(400).json({ error: 'Write a task or note of up to 3,000 characters and choose a valid user assignment.' });
+  if (fields.assignedTo !== 'all' && !store.taskUsers.some(user => user.id === fields.assignedTo)) {
+    return res.status(400).json({ error: 'Choose a user that is still in the Users list.' });
+  }
   note.content = fields.content;
   note.status = fields.status;
+  note.assignedTo = fields.assignedTo;
   note.updatedAt = new Date().toISOString();
   save(store);
   res.json(note);
@@ -1828,7 +2043,10 @@ async function startServer() {
   if (!persisted || !persisted.state) {
     throw new Error('Tracker data is not in MongoDB yet. Run npm run migrate:mongo before starting the app.');
   }
+  const taskUserMigrationNeeded = !Object.prototype.hasOwnProperty.call(persisted.state, 'taskUsers')
+    || (Array.isArray(persisted.state.notes) && persisted.state.notes.some(note => !note.assignedTo));
   currentStore = normalizeStore(persisted.state);
+  if (taskUserMigrationNeeded) await save(currentStore);
   for (const record of currentStore.documents) {
     if (!await findPdfFile(record)) {
       throw new Error('A saved PDF is missing from MongoDB. Restore the migration data before starting the app.');
